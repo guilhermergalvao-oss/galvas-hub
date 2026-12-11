@@ -1,0 +1,219 @@
+package com.galvas.hub.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.galvas.hub.system.MediaHub
+import com.galvas.hub.system.MediaState
+import com.galvas.hub.ui.components.*
+import com.galvas.hub.ui.theme.Hub
+import com.galvas.hub.ui.theme.Mono
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+@Composable
+fun MusicScreen(media: MediaState) {
+    val ctx = LocalContext.current
+    val np = media.now
+
+    LazyColumn(
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item { ScreenTitle("Player", "Música") }
+
+        if (!media.access) {
+            item {
+                GlassCard(glow = Hub.Green) {
+                    Label("Permissão", Hub.Green)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Para mostrar a música, capa e tempo, libere o Galvas Hub em \"Acesso a notificações\". " +
+                            "Os botões de tocar/pausar funcionam mesmo sem isso.",
+                        color = Hub.Text, fontSize = 15.sp, lineHeight = 21.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        Modifier.clip(CircleShape).background(Hub.Green).clickable { MediaHub.openAccessSettings(ctx) }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                    ) { Text("Permitir acesso", color = Color.Black, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+
+        // Capa grande com legenda de vidro
+        item {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(34.dp)).background(Color(0xFF151517)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (np?.art != null) {
+                    Image(np.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(40.dp).graphicsLayer { alpha = 0.6f })
+                    Image(
+                        np.art, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(0.78f).clip(RoundedCornerShape(26.dp))
+                            .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(26.dp)),
+                    )
+                } else {
+                    Box(
+                        Modifier.fillMaxSize().drawBehind {
+                            drawCircle(Brush.radialGradient(listOf(Hub.Green.copy(alpha = 0.35f), Color.Transparent)), size.width * 0.6f)
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.MusicNote, null, tint = Hub.Green, modifier = Modifier.size(72.dp)) }
+                }
+            }
+        }
+
+        // Título e artista
+        item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    np?.title?.ifBlank { null } ?: "Nada tocando",
+                    color = Hub.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+                Text(
+                    np?.artist?.ifBlank { null } ?: "Abra o Spotify ou outro player",
+                    color = Hub.Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // Barra de tempo (toque para pular)
+        item {
+            val dur = np?.durationMs ?: 0L
+            val p = if (dur > 0) (np!!.positionMs / dur.toFloat()) else 0f
+            Column {
+                Box(
+                    Modifier.fillMaxWidth().pointerInput(dur) {
+                        detectTapGestures { o -> if (dur > 0) MediaHub.seek(ctx, (dur * (o.x / size.width)).toLong()) }
+                    },
+                ) { ProgressLine(p, Hub.Green) }
+                Row(Modifier.fillMaxWidth()) {
+                    Text(fmtTime(np?.positionMs ?: 0), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(fmtTime(dur), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Controles em pílula branca
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(CircleShape).background(Color.Black).padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.weight(1f).clip(CircleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CtrlIcon(Icons.Rounded.SkipPrevious, "Anterior", Color.Black) { MediaHub.previous(ctx) }
+                    Box(
+                        Modifier.size(54.dp).clip(CircleShape).background(Color.Black).clickable { MediaHub.togglePlay(ctx) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Tocar/pausar", tint = Color.White, modifier = Modifier.size(30.dp))
+                    }
+                    CtrlIcon(Icons.Rounded.SkipNext, "Próxima", Color.Black) { MediaHub.next(ctx) }
+                }
+            }
+        }
+
+        // Volume em bolinhas
+        item { VolumeCard(media) }
+
+        // Volume diferente para cada app
+        item { AppVolumeCard() }
+    }
+}
+
+@Composable
+private fun CtrlIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, tint: Color, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, desc, tint = tint, modifier = Modifier.size(30.dp))
+    }
+}
+
+@Composable
+private fun VolumeCard(media: MediaState) {
+    val ctx = LocalContext.current
+    val max = media.maxVolume.coerceAtLeast(1)
+    var local by remember { mutableStateOf<Float?>(null) }
+    val frac = local ?: (media.volume / max.toFloat())
+    val shown by animateFloatAsState(frac, label = "vol")
+    val dots = 9
+
+    GlassCard(radius = 34.dp, padding = 20.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.VolumeUp, null, tint = Hub.Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Label("Volume")
+            Spacer(Modifier.weight(1f))
+            Text("${(shown * 100).roundToInt()}%", color = Hub.Text, fontSize = 26.sp, fontWeight = FontWeight.Light)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(70.dp)
+                .pointerInput(max) {
+                    fun setFrom(x: Float) {
+                        val f = (x / size.width).coerceIn(0f, 1f)
+                        local = f
+                        MediaHub.setVolume(ctx, (f * max).roundToInt())
+                    }
+                    detectHorizontalDragGestures(
+                        onDragEnd = { local = null },
+                        onDragCancel = { local = null },
+                    ) { change, _ -> setFrom(change.position.x) }
+                }
+                .pointerInput(max) {
+                    detectTapGestures { o ->
+                        val f = (o.x / size.width).coerceIn(0f, 1f)
+                        MediaHub.setVolume(ctx, (f * max).roundToInt())
+                    }
+                },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (i in 0 until dots) {
+                val pos = i / (dots - 1f)
+                val dist = abs(pos - shown)
+                val s = (52f - dist * 70f).coerceIn(16f, 52f)
+                val active = pos <= shown + 0.001f
+                Box(
+                    Modifier.size(s.dp).clip(CircleShape).background(
+                        if (active) Brush.radialGradient(listOf(Hub.Green, Hub.Green.copy(alpha = 0.55f)))
+                        else Brush.radialGradient(listOf(Color(0xFF3A3A3C), Color(0xFF1F1F21))),
+                    ),
+                )
+            }
+        }
+    }
+}

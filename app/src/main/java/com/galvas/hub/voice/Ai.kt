@@ -1,0 +1,152 @@
+package com.galvas.hub.voice
+
+import com.galvas.hub.data.ChatMsg
+import com.galvas.hub.data.HubViewModel
+import com.galvas.hub.data.Store
+import com.galvas.hub.system.weatherText
+import com.galvas.hub.ui.theme.OWNER
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * IA de verdade no assistente, usando o Gemini (Google).
+ * A chave é grátis no Google AI Studio (aistudio.google.com/apikey); o plano gratuito tem limite de uso por dia.
+ * Os comandos do celular (tarefas, música, alarme…) continuam funcionando sem internet; a IA entra
+ * quando o pedido não é um comando conhecido.
+ */
+object Ai {
+    const val DEFAULT_MODEL = "gemini-3.5-flash"
+    private const val FALLBACK_MODEL = "gemini-flash-latest"
+    const val KEY_URL = "https://aistudio.google.com/apikey"
+
+    fun key(s: Store) = s.getString("aiKey", "").trim()
+    fun setKey(s: Store, k: String) = s.putString("aiKey", k.trim())
+    fun model(s: Store) = s.getString("aiModel", DEFAULT_MODEL).ifBlank { DEFAULT_MODEL }
+    fun hasKey(s: Store) = key(s).isNotBlank()
+
+    private fun context(vm: HubViewModel): String {
+        val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM, HH:mm", Locale("pt", "BR")))
+        val pend = vm.tasks.filter { !it.done }.take(8).joinToString("; ") { it.text }.ifBlank { "nenhuma" }
+        val today = vm.today()
+        val habits = vm.habits.joinToString("; ") { "${it.name} (${if (it.doneOn(today)) "feito hoje" else "pendente"}, sequência ${it.streak(today)})" }
+            .ifBlank { "nenhum" }
+        val w = vm.weather.value?.let { "${it.city}: ${it.temp}°C, ${weatherText(it.code)}, máx ${it.max}°, mín ${it.min}°, chuva ${it.rainChance}%" } ?: "sem dados"
+        val steps = if (vm.steps.available.value) "${vm.steps.steps.intValue} de ${vm.stepGoal}" else "sem sensor"
+        return """
+            Você é o assistente pessoal do $OWNER dentro do app Galvas Hub, no celular dele.
+            Responda sempre em português do Brasil, de forma curta (até 3 frases), direta e simpática,
+            porque a resposta pode ser falada em voz alta. Não use markdown, listas, asteriscos nem emojis.
+            Se não souber algo atual, diga que não tem certeza em vez de inventar.
+            Dados atuais do celular:
+            - Agora: $now
+            - Tarefas pendentes: $pend
+            - Hábitos: $habits
+            - Passos hoje: $steps
+            - Clima: $w
+        """.trimIndent()
+    }
+
+    /** Pergunta para a IA. Devolve o texto da resposta ou uma mensagem de erro amigável. */
+    suspend fun ask(store: Store, vm: HubViewModel, history: List<ChatMsg>, question: String): String =
+        withContext(Dispatchers.IO) {
+            val key = key(store)
+            if (key.isBlank()) return@withContext "A IA ainda não está ligada. Cole sua chave do Google AI Studio no card da IA."
+            val contents = JSONArray()
+            history.takeLast(8).forEach { m ->
+                contents.put(
+                    JSONObject().put("role", if (m.fromMe) "user" else "model")
+                        .put("parts", JSONArray().put(JSONObject().put("text", m.text))),
+                )
+            }
+            contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", question))))
+            val body = JSONObject()
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", context(vm)))))
+                .put("contents", contents)
+                .put("generationConfig", JSONObject().put("maxOutputTokens", 500).put("temperature", 0.7))
+                .toString()
+
+            var result = call(model(store), key, body)
+            if (result.code == 404 && model(store) != FALLBACK_MODEL) result = call(FALLBACK_MODEL, key, body)
+
+            when (result.code) {
+                200 -> parse(result.body) ?: "Não consegui entender a resposta da IA."
+                400, 401, 403 -> "A chave da IA parece inválida. Confira no card da IA."
+                404 -> "O modelo da IA não foi encontrado. Troque o nome do modelo no card da IA."
+                429 -> "Você chegou no limite grátis da IA por agora. Tente mais tarde."
+                -1 -> "Sem internet para falar com a IA."
+                else -> "A IA deu erro (${result.code}). Tente de novo."
+            }
+        }
+
+    /** Analisa um print da tela (imagem JPEG em base64) e responde a pergunta. */
+    suspend fun askImage(store: Store, question: String, jpegBase64: String): String = withContext(Dispatchers.IO) {
+        val key = key(store)
+        if (key.isBlank()) return@withContext "Para analisar a tela, ligue a IA no card da IA do assistente."
+        val sys = """
+            Você é o assistente pessoal do $OWNER. Você recebe um print da tela do celular dele.
+            Analise o que aparece de verdade na imagem: leia textos, mensagens de erro, botões e avisos.
+            Se houver um erro ou problema, explique o que significa e diga passo a passo curto como resolver.
+            Responda em português do Brasil, em até 6 frases, sem markdown, listas, asteriscos ou emojis.
+            Se algo não estiver legível na imagem, diga isso em vez de inventar.
+        """.trimIndent()
+        val parts = JSONArray()
+            .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", jpegBase64)))
+            .put(JSONObject().put("text", question))
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sys))))
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 700).put("temperature", 0.4))
+            .toString()
+        var result = call(model(store), key, body)
+        if (result.code == 404 && model(store) != FALLBACK_MODEL) result = call(FALLBACK_MODEL, key, body)
+        when (result.code) {
+            200 -> parse(result.body) ?: "Não consegui entender a resposta da IA."
+            400, 401, 403 -> "A chave da IA parece inválida. Confira no card da IA."
+            404 -> "O modelo da IA não foi encontrado. Troque o nome do modelo no card da IA."
+            413 -> "O print ficou grande demais para enviar."
+            429 -> "Você chegou no limite grátis da IA por agora. Tente mais tarde."
+            -1 -> "Sem internet para analisar a tela."
+            else -> "A IA deu erro (${result.code}). Tente de novo."
+        }
+    }
+
+    private data class Res(val code: Int, val body: String)
+
+    private fun call(model: String, key: String, body: String): Res = try {
+        val con = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 30_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("x-goog-api-key", key)
+        }
+        con.outputStream.use { it.write(body.toByteArray()) }
+        val code = con.responseCode
+        val text = (if (code in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        con.disconnect()
+        Res(code, text)
+    } catch (e: Exception) {
+        Res(-1, "")
+    }
+
+    private fun parse(json: String): String? = try {
+        val parts = JSONObject(json).getJSONArray("candidates").getJSONObject(0)
+            .getJSONObject("content").getJSONArray("parts")
+        (0 until parts.length())
+            .mapNotNull { parts.getJSONObject(it).optString("text").takeIf { t -> t.isNotBlank() && !parts.getJSONObject(it).optBoolean("thought") } }
+            .joinToString(" ")
+            .replace("*", "")
+            .trim()
+            .ifBlank { null }
+    } catch (e: Exception) {
+        null
+    }
+}

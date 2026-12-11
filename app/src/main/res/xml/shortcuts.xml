@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="falar"
+        android:enabled="true"
+        android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/shortcut_talk">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.galvas.hub"
+            android:targetClass="com.galvas.hub.MainActivity">
+            <extra android:name="listen" android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>

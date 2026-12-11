@@ -1,0 +1,105 @@
+# Galvas Hub — como instalar no celular
+
+## 1. Abrir no computador
+1. Instale o **Android Studio** (versão Ladybug ou mais nova): https://developer.android.com/studio
+2. Descompacte esta pasta `GalvasHub`.
+3. No Android Studio: **File > Open** e escolha a pasta `GalvasHub`.
+4. Espere a barra de baixo terminar o "Gradle Sync" (na primeira vez demora alguns minutos e precisa de internet).
+
+## 2. Passar para o celular
+1. No celular: **Configurações > Sobre o telefone > Informações do software** e toque 7 vezes em **Número de compilação** (libera o "Modo do desenvolvedor").
+2. Em **Configurações > Opções do desenvolvedor**, ligue **Depuração USB**.
+3. Ligue o celular no PC pelo cabo e aceite o aviso que aparecer no celular.
+4. No Android Studio, escolha o celular lá em cima e clique no ▶ (Run). O app instala e abre.
+
+Para gerar um APK solto: **Build > Build App Bundle(s) / APK(s) > Build APK(s)**.
+
+## 3. Primeira vez no app
+- Aceite as permissões de **microfone**, **atividade física** (passos), **localização** (clima) e **calendário** (agenda).
+- Na aba **Música**, toque em **Permitir acesso** e ligue o Galvas Hub em "Acesso a notificações" para ver capa, nome e tempo da música.
+
+## Usar sem abrir o app
+- **Widget:** segure numa área vazia da tela inicial > Widgets > Galvas Hub. Mostra passos, tarefas e hábitos e tem botões de tocar/pausar e de microfone.
+- **Atalho "Falar":** segure o ícone do app e toque em "Falar" (dá pra arrastar o atalho pra tela inicial).
+- **Configurações rápidas:** puxe a barra de cima, toque no lápis (editar) e arraste o bloco "Falar com o Hub".
+- **Botão lateral do Samsung:** Configurações > Recursos avançados > Tecla lateral > Pressionar duas vezes > Abrir app > Galvas Hub.
+
+## Backup e lembrete
+- **Backup:** no fim da tela inicial, "Exportar" salva um arquivo .json; "Importar" restaura em outro celular.
+- **Lembrete:** na aba Hábitos, card "Lembrete diário" (padrão 20:00). Só avisa se faltar algum hábito do dia.
+
+## Volume por app e barra lateral
+Ative uma vez em Acessibilidade > Apps instalados > "Galvas Hub — Volume por app e barra lateral".
+- Aba Música, card "Volume por app": adicione os apps e defina o volume de cada um.
+  Quando você troca de app, o volume muda sozinho; se ajustar dentro de um app, ele aprende.
+- Players que liberam o áudio para equalizadores (Spotify, YouTube Music, Deezer, Samsung Music…)
+  aparecem com "♪ som independente": mantêm o volume deles mesmo tocando no fundo.
+  No Spotify, se não aparecer o ♪: Configurações do Spotify > Reprodução > Equalizador (só abrir uma vez já ajuda).
+- Barra lateral: alcinha na borda direita, por cima de qualquer app. Toque ou puxe para abrir;
+  liga/desliga no card "Barra lateral" da tela inicial.
+Se o Android disser "configuração restrita": Configurações > Apps > Galvas Hub > ⋮ (canto de cima) > "Permitir configurações restritas".
+
+## Barra lateral: transparência e roda de apps
+- No card "Barra lateral" (tela inicial): ajuste a transparência e escolha os apps da roda.
+- Na barra aberta, o botão de cima alterna entre a **roda de apps** e o **painel** (anéis + botões).
+- Roda: arraste para cima/baixo para girar; toque no ícone ou no nome do app da frente para abrir.
+
+## Galeria e pastas
+- Tela inicial > card "Galeria": álbuns em pastas de vidro, carrossel em destaque, grade e visualizador.
+- "Minhas pastas": crie pastas e guarde fotos, PDFs, documentos ou qualquer arquivo (o arquivo original fica onde está).
+- Pinterest: card na galeria com atalho; para ver seus Pins dentro do app é preciso autorizar
+  (já tem uma tarefa de lembrete na sua lista).
+
+## Modos rápidos
+Na barra lateral, botão do meio (ícone de ajustes): volume em pílula + Som, Vibrar, Silencioso e Foco.
+Silencioso e Foco pedem a permissão "Não perturbe" uma vez. Também por voz: "modo foco", "modo silencioso", "modo normal".
+
+## Gráficos da semana
+Aba Hábitos > "Passos · 7 dias" (linha com média e pico) e "Hábitos cumpridos" (barras por dia).
+O histórico de passos começa a ser guardado a partir do primeiro dia de uso.
+
+## IA no assistente (Gemini, grátis no limite diário)
+Aba Assistente > card "IA" > "ligar" > crie a chave em aistudio.google.com/apikey e cole.
+Comandos do celular continuam sem internet; o que não for comando vai para a IA.
+Se der "modelo não encontrado", troque o nome do modelo no mesmo card.
+
+## Navegação (sem Google Maps)
+Tela inicial > card "Navegação" (ou fale "me leva para …"). Busca pelo OpenStreetMap, rota pelo OSRM, GPS do celular.
+Card no estilo da referência: distância até a próxima curva, seta, etiqueta verde com a rua/saída,
+e ao lado a barra da viagem com horário de chegada, minutos e km restantes. Tem aviso por voz e recalcula se sair da rota.
+Não tem mapa desenhado (só o card) e o servidor de rotas é público, para uso leve — perfeito para uso pessoal.
+
+## Analisar a tela e tirar prints (Android 11+)
+Usa a mesma Acessibilidade da barra lateral + a IA ligada (para analisar).
+- Por voz no assistente: "analisa minha tela", "o que é esse erro na tela?", "tira um print".
+  O app sai da frente, tira o print do que estava aberto e mostra a resposta num card por cima.
+- Por botão: na barra lateral (painel), olho roxo = analisar; ícone de print = só salvar.
+- Prints salvos em Imagens/Galvas Hub (aparecem na galeria do app).
+- No card da análise, "Perguntar mais" abre o assistente com o print anexado: as próximas perguntas usam o print.
+- O app nunca lê a tela sozinho: só quando você pede.
+
+## Respostas por notificação
+Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notificação) ou "Notificar" (sempre notificação).
+
+## Atualização automática (estilo loja)
+- A pasta `keystore/` e o arquivo `keystore.properties` são a "chave" que assina o app. Guarde uma cópia
+  (ex.: no Google Drive). Eles NÃO vão para o GitHub. Com eles, qualquer computador consegue atualizar o app.
+- Depois da primeira instalação pelo Android Studio, as próximas versões chegam sozinhas:
+  o GitHub monta o app a cada mudança e o card "Nova versão disponível" aparece na tela inicial → "Atualizar agora".
+- Na primeira atualização o Android pede para permitir "Instalar apps desconhecidos" do Galvas Hub (uma vez só).
+
+## Onde mexer
+| O que | Arquivo |
+|---|---|
+| Seu nome e cores | `ui/theme/Theme.kt` |
+| Comandos de voz | `voice/Voice.kt` (classe `CommandEngine`) |
+| Tela inicial | `ui/screens/HomeScreen.kt` |
+| Componentes visuais (cards, anéis, pasta, barra) | `ui/components/Components.kt` |
+
+## Comandos de voz
+"adicionar tarefa …", "anotar …", "quais são minhas tarefas", "marcar hábito …",
+"pausar / tocar / próxima música", "aumentar o volume", "volume 50",
+"ligar/desligar a lanterna", "abrir WhatsApp", "que horas são", "que dia é hoje",
+"como está a bateria", "quantos passos eu dei", "como está o clima",
+"o que eu tenho na agenda hoje", "marcar compromisso …", "alarme às 6 e 30",
+"qual meu próximo alarme", "timer de 10 minutos", "ajuda".

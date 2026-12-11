@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# chave de assinatura: nunca vai para o GitHub
+keystore/
+keystore.properties
