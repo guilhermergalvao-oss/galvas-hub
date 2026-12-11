@@ -78,6 +78,14 @@ Usa a mesma Acessibilidade da barra lateral + a IA ligada (para analisar).
 - No card da análise, "Perguntar mais" abre o assistente com o print anexado: as próximas perguntas usam o print.
 - O app nunca lê a tela sozinho: só quando você pede.
 
+## Galvas Hub no notebook
+- No notebook, rode uma vez `notebook/Instalar.bat` (o ajudante liga junto com o Windows).
+- No celular, ligue o card "Notebook" na tela inicial.
+- Conectou o cabo (com Depuração USB) ou está no mesmo Wi-Fi → a janela do Hub abre sozinha no notebook,
+  com os cards saindo voando de um celular desenhado no meio da tela. No celular aparece a animação "Migrando para o notebook".
+- Pelo Wi-Fi, a primeira vez pede o PIN que aparece no card "Notebook".
+- Dá pra marcar tarefas, hábitos, criar notas e controlar a música pelo notebook. Desconectou → os cards voltam para o celular.
+
 ## Respostas por notificação
 Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notificação) ou "Notificar" (sempre notificação).
 

@@ -191,5 +191,9 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         // Depois de disparar, ou quando o celular liga, agenda o próximo
         Reminders.schedule(ctx)
+        // Celular ligou: volta a ficar pronto para abrir no notebook
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED && DesktopLink.enabled(ctx)) {
+            runCatching { DesktopLink.setEnabled(ctx, true) }
+        }
     }
 }

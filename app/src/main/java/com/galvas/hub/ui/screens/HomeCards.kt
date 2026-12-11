@@ -492,3 +492,48 @@ fun UpdateCard() {
         }
     }
 }
+
+// ===================== Galvas Hub no notebook =====================
+
+@Composable
+fun NotebookCard() {
+    val ctx = LocalContext.current
+    val link = com.galvas.hub.system.DesktopLink
+    var on by remember { mutableStateOf(link.enabled(ctx)) }
+    GlassCard(radius = 28.dp, glow = if (on && link.running) Hub.Orange else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Laptop, null, tint = if (on) Hub.Orange else Hub.Muted, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Label("Notebook")
+                Text(
+                    when {
+                        !on -> "Desligado"
+                        link.clients > 0 -> "Aberto no notebook · ${link.lastVia ?: ""}"
+                        else -> "Esperando o notebook (cabo ou Wi-Fi)"
+                    },
+                    color = Hub.Text, fontSize = 14.sp,
+                )
+            }
+            GlowToggle(on, { on = it; link.setEnabled(ctx, it) })
+        }
+        if (on) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Label("PIN (Wi-Fi)")
+                    Text(link.pin(ctx).chunked(3).joinToString(" "), color = Color.White, fontSize = 26.sp, fontFamily = Mono)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Label("Endereço")
+                    Text(link.address ?: "sem Wi-Fi", color = Hub.Muted, fontSize = 12.sp, fontFamily = Mono)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "No notebook, rode uma vez o Instalar.bat da pasta \"notebook\" do projeto. Depois é só conectar.",
+                color = Hub.Faint, fontSize = 12.sp, lineHeight = 16.sp,
+            )
+        }
+    }
+}

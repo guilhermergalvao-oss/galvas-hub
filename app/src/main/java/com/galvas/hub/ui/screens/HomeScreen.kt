@@ -105,6 +105,9 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         // Resumo estilo navegação
         item { SummaryCard(vm) { go(2) } }
 
+        // Galvas Hub no notebook
+        item { NotebookCard() }
+
         // Barra lateral (por cima de qualquer app)
         item { EdgeBarCard() }
 

@@ -1,0 +1,75 @@
+# Galvas Hub — instruções para o Claude Code
+
+Você está no notebook do **Guilherme (Galvão)**, Windows. Esta pasta é o projeto **Galvas Hub**:
+um app Android pessoal (Kotlin + Jetpack Compose) para o celular dele, um **Samsung Galaxy A05**.
+O código foi escrito em outro lugar e **ainda nunca foi compilado** — pode ter erros pequenos de compilação.
+
+**Fale com ele sempre em português do Brasil, com palavras simples, passo a passo.**
+Ele não é programador: quando precisar que ele faça algo no celular ou numa janela, diga exatamente onde tocar/clicar.
+Não pergunte coisas técnicas que você mesmo consegue descobrir. Siga em frente sozinho sempre que possível.
+
+## Objetivo (faça nesta ordem)
+
+### 1. Preparar o ambiente
+- Confira se o Android Studio está instalado (o SDK costuma ficar em `%LOCALAPPDATA%\Android\Sdk`).
+  Se não estiver, peça para ele instalar em https://developer.android.com/studio (opções padrão, "Standard") e espere.
+- Java: use o JDK que vem com o Android Studio (`C:\Program Files\Android\Android Studio\jbr`) definindo `JAVA_HOME` só na sessão, se precisar.
+- Se não existir `local.properties`, crie com `sdk.dir=` apontando para o SDK (barras duplas `\\` no Windows).
+
+### 2. Compilar e corrigir
+- Rode `.\gradlew.bat assembleDebug`.
+- **Corrija todos os erros de compilação** até dar `BUILD SUCCESSFUL`. Regras ao corrigir:
+  - Mantenha todas as funções e o visual (cards escuros de vidro, brilho colorido, granulado, anéis, pastas de vidro, barra que sai da borda).
+  - Prefira a correção mínima (import faltando, nome de API, tipo). Não remova funções para "fazer passar".
+  - Se uma versão de biblioteca não existir, troque pela mais próxima que funcione.
+
+### 3. Instalar no celular
+- Peça para ele ativar a **Depuração USB** no celular, se `adb devices` não mostrar o aparelho:
+  Configurações > Sobre o telefone > Informações do software > tocar 7 vezes em "Número de compilação";
+  depois Configurações > Opções do desenvolvedor > ligar "Depuração USB"; ligar o cabo e tocar em "Permitir" no aviso do celular.
+- `adb` fica em `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
+- Rode `.\gradlew.bat installDebug` e abra o app: `adb shell am start -n com.galvas.hub/.MainActivity`.
+- A assinatura usa `keystore/galvas-release.jks` + `keystore.properties` (já configurado no `app/build.gradle.kts`),
+  igual às atualizações automáticas. **Nunca apague nem envie esses dois para o GitHub.**
+- Se o celular já tiver uma versão com outra assinatura, peça licença e desinstale (`adb uninstall com.galvas.hub`).
+
+### 4. Atualização automática pelo GitHub (estilo Play Store)
+A conta do GitHub dele é **guilhermergalvao-oss**. O app procura versões em `guilhermergalvao-oss/galvas-hub`
+(ver `app/src/main/java/com/galvas/hub/system/Updater.kt`).
+- Se o GitHub CLI não estiver instalado: `winget install --id GitHub.cli -e` (depois abra um novo terminal) e `gh auth login` (ele faz o login no navegador).
+- Crie o repositório **público** `galvas-hub` (precisa ser público para o celular baixar as versões sem senha) e envie o código para a branch `main`.
+  Confira antes com `git status` que `keystore/` e `keystore.properties` **não** estão sendo enviados (o `.gitignore` já cuida disso).
+- Configure os secrets do repositório:
+  - `KEYSTORE_BASE64` = conteúdo de `keystore/galvas-release.jks` em base64
+    (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("keystore\galvas-release.jks")) | gh secret set KEYSTORE_BASE64`)
+  - `KEYSTORE_PASSWORD` = valor de `storePassword` em `keystore.properties`
+- Acompanhe o workflow `.github/workflows/build.yml` (`gh run watch`). Se falhar, corrija e envie de novo até publicar a Release com `galvas-hub.apk`.
+- A partir daí, **toda mudança enviada para `main` vira uma versão nova** e o celular mostra "Nova versão disponível".
+
+### 5. Galvas Hub no notebook
+- Rode `notebook\Instalar.bat` (instala um ajudante que liga junto com o Windows).
+- Se o Windows perguntar sobre o Firewall, peça para ele clicar em "Permitir acesso".
+- No celular, na tela inicial do app, ligar o card **"Notebook"**. Com o cabo ligado, a janela do Hub deve abrir sozinha no notebook com a animação.
+  Teste também pelo Wi-Fi (mesma rede): a página pede o PIN que aparece no card.
+
+### 6. Permissões no celular (explique uma de cada vez, com calma)
+- Microfone, atividade física (passos), localização, calendário, fotos, notificações: aceitar quando o app pedir.
+- **Acessibilidade** → "Galvas Hub — Volume por app e barra lateral" (barra lateral, volume por app, prints).
+  Se aparecer "configuração restrita": Configurações > Apps > Galvas Hub > ⋮ > "Permitir configurações restritas".
+- **Acesso a notificações** → Galvas Hub (para ver a música tocando).
+- **Não perturbe** → Galvas Hub (para os modos Silencioso/Foco).
+- IA (opcional): chave grátis em https://aistudio.google.com/apikey, colada no card "IA" da aba Assistente.
+  Sugestão: usar um modelo "flash-lite" no campo de modelo, porque o limite grátis diário é maior.
+
+### 7. No fim
+Faça um resumo curto do que funcionou e do que ficou pendente, em português simples.
+
+## Mapa do projeto
+- `app/src/main/java/com/galvas/hub/MainActivity.kt` — abas e navegação
+- `ui/screens/` — telas (Início, Música, Tarefas, Hábitos, Assistente, Galeria, Navegação…) e cards
+- `ui/components/Components.kt` — componentes visuais (vidro, anéis, pastas, barra de navegação)
+- `system/` — serviços: bateria/música, acessibilidade (barra lateral, volume por app, prints), notebook, atualizador, navegação, clima, agenda
+- `voice/` — comandos de voz e IA (Gemini)
+- `app/src/main/assets/desktop/index.html` — página que abre no notebook
+- `notebook/` — ajudante do Windows
+- `LEIA-ME.md` — explicação de cada função para o usuário

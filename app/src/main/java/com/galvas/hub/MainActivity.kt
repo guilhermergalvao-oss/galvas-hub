@@ -167,5 +167,12 @@ fun HubApp(vm: HubViewModel) {
         Box(Modifier.align(Alignment.BottomCenter)) {
             EdgeNav(tabs, tab, { tab = it })
         }
+
+        // Efeito quando o notebook abre o Hub
+        MigrationOverlay()
     }
+
+    // Notebook mudou tarefas/hábitos/notas → recarrega aqui
+    val dv = com.galvas.hub.system.DesktopLink.dataVersion
+    LaunchedEffect(dv) { if (dv > 0) vm.reload() }
 }

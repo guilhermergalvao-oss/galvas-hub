@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galvas Hub</title>
+<style>
+  :root{
+    --bg:#0b0b0c; --card:#121213; --cardTop:#1c1c1e; --track:#2a2a2c;
+    --text:#f2f2f2; --muted:#8a8a8e; --faint:#55555a;
+    --green:#2ee66b; --orange:#ff6a1a; --pink:#ff3b6b; --purple:#7b5cff; --yellow:#f5d90a; --blue:#3b9bff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+  body::before{ /* brilhos de fundo */
+    content:"";position:fixed;inset:-20%;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(45% 45% at 12% 8%, rgba(255,106,26,.28), transparent 70%),
+      radial-gradient(40% 40% at 95% 80%, rgba(123,92,255,.20), transparent 70%),
+      radial-gradient(35% 35% at 60% 40%, rgba(46,230,107,.06), transparent 70%);
+  }
+  body::after{ /* granulado */
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.07;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  .label{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+
+  #app{position:relative;z-index:1;height:100%;overflow:auto;padding:28px 34px 40px}
+  header{display:flex;align-items:flex-end;gap:24px;margin-bottom:22px}
+  .clock{font-size:76px;font-weight:300;letter-spacing:-4px;line-height:.9}
+  .hello{color:var(--muted);font-size:17px;margin-left:auto;text-align:right}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#141416;border:1px solid rgba(255,255,255,.08);font-size:13px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+
+  .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+  .card{
+    position:relative;border-radius:30px;padding:20px;
+    background:linear-gradient(180deg,var(--cardTop),var(--card));
+    border:1px solid rgba(255,255,255,.09);
+    box-shadow:0 30px 60px -30px rgba(0,0,0,.8);
+    will-change:transform,opacity;
+  }
+  .card h3{margin-bottom:12px}
+  .span3{grid-column:span 3}.span4{grid-column:span 4}.span5{grid-column:span 5}.span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}
+  @media (max-width:1100px){.span3,.span4,.span5{grid-column:span 6}.span6,.span7,.span8{grid-column:span 12}}
+
+  /* bateria estilo "38°" */
+  .dial{background:#0a0a0b;overflow:hidden;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .dial::before{content:"";position:absolute;left:50%;bottom:-60%;width:150%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(circle, var(--hot,#ff6a1a) 0%, rgba(255,106,26,.25) 35%, transparent 65%)}
+  .dial .big{position:relative;font-size:64px;font-weight:300;letter-spacing:-3px}
+  .dial .big sup{font-size:26px}
+  .dial .sub{position:relative;font-size:13px;color:rgba(255,255,255,.85)}
+
+  /* anéis */
+  .rings{display:flex;flex-direction:column;gap:14px;justify-content:center;height:100%}
+  .ringrow{display:flex;align-items:center;gap:12px}
+  svg.ring circle{fill:none;stroke-width:4}
+
+  /* clima */
+  .weather .temp{font-size:72px;font-weight:300;letter-spacing:-4px;line-height:1}
+  .hours{display:flex;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+  .hours div{text-align:center;font-size:13px}
+
+  /* música */
+  .music{display:flex;gap:18px;align-items:center}
+  .art{width:110px;height:110px;border-radius:22px;background:#222224 center/cover;flex:none;display:grid;place-items:center;color:var(--green);font-size:40px;box-shadow:0 10px 40px -10px rgba(46,230,107,.35)}
+  .bar{height:4px;border-radius:4px;background:#2e2e30;position:relative;margin:12px 0 6px}
+  .bar i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--green)}
+  .ctrls{display:flex;gap:10px;align-items:center;margin-top:8px}
+  .btn{border:none;cursor:pointer;border-radius:999px;background:#232325;color:var(--text);padding:10px 16px;font:inherit;font-size:14px;transition:transform .15s, background .2s}
+  .btn:hover{transform:translateY(-1px);background:#2c2c2f}
+  .btn.white{background:#fff;color:#000}.btn.green{background:var(--green);color:#000}
+  .round{width:46px;height:46px;padding:0;display:grid;place-items:center;font-size:18px}
+
+  /* listas */
+  .row{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:18px;background:#18181a;border:1px solid rgba(255,255,255,.05);margin-bottom:8px;cursor:pointer;transition:background .2s}
+  .row:hover{background:#1e1e21}
+  .check{width:24px;height:24px;border-radius:50%;border:2px solid var(--faint);flex:none;display:grid;place-items:center;font-size:13px;color:#000}
+  .row.done .check{background:var(--green);border-color:var(--green)}
+  .row.done span.t{color:var(--faint);text-decoration:line-through}
+  .row .x{margin-left:auto;color:var(--faint);opacity:0;transition:opacity .2s;padding:0 4px}
+  .row:hover .x{opacity:1}
+  .input{display:flex;gap:8px;margin-bottom:12px}
+  .input input{flex:1;background:#161618;border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:12px 16px;color:var(--text);font:inherit;outline:none}
+  .scroll{max-height:300px;overflow:auto;padding-right:4px}
+
+  /* hábitos */
+  .habit{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .week{display:flex;gap:8px;margin-top:8px}
+  .week b{width:26px;height:26px;border-radius:50%;background:#232325;display:grid;place-items:center;font-size:12px;color:#000;cursor:default}
+  .week b.on{background:var(--c)}
+  .week b.today{cursor:pointer;outline:2px solid var(--c);outline-offset:1px}
+
+  .steps .num{font-size:44px;font-weight:300}
+  .steps .bar{height:12px}
+
+  /* ===== efeito de migração ===== */
+  #phone{position:fixed;left:50%;top:50%;width:230px;height:470px;margin:-235px 0 0 -115px;border-radius:44px;z-index:40;
+    background:linear-gradient(180deg,#1a1a1c,#0c0c0d);border:2px solid rgba(255,255,255,.18);
+    box-shadow:0 0 0 8px #060607, 0 0 80px rgba(255,106,26,.35), 0 0 160px rgba(123,92,255,.25);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+    transition:transform .7s cubic-bezier(.2,.8,.2,1), opacity .6s}
+  #phone .logo{width:86px;height:86px;border-radius:50%;border:7px solid #2a2a2c;border-top-color:var(--orange);border-right-color:var(--orange);animation:spin 1.1s linear infinite}
+  #phone .msg{font-size:14px;color:var(--muted);text-align:center;padding:0 20px}
+  #phone .notch{position:absolute;top:14px;width:80px;height:22px;border-radius:12px;background:#000}
+  #phone.hide{opacity:0;transform:scale(.6) translateY(40px);pointer-events:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:39}
+
+  /* PIN */
+  #pin{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(10px)}
+  #pin .box{width:360px;border-radius:30px;padding:26px;background:linear-gradient(180deg,#1c1c1e,#111);border:1px solid rgba(255,255,255,.12)}
+  #pin input{width:100%;margin:16px 0;font-size:32px;letter-spacing:.4em;text-align:center;background:#161618;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px;color:#fff;font-family:ui-monospace,Consolas,monospace;outline:none}
+</style>
+</head>
+<body>
+
+<div id="phone"><div class="notch"></div><div class="logo"></div><div class="msg" id="phoneMsg">Migrando do celular…</div></div>
+<canvas id="fx"></canvas>
+
+<div id="pin"><div class="box">
+  <div class="label">Primeira vez neste notebook</div>
+  <h2 style="margin-top:6px;font-weight:600">Digite o PIN</h2>
+  <p style="color:var(--muted);font-size:14px;margin-top:6px">Ele aparece no card "Notebook" do Galvas Hub e na notificação do celular.</p>
+  <input id="pinInput" maxlength="6" inputmode="numeric" autocomplete="off">
+  <button class="btn white" style="width:100%" onclick="savePin()">Conectar</button>
+</div></div>
+
+<div id="app" style="visibility:hidden">
+  <header>
+    <div>
+      <div class="label" id="date">—</div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+    <span class="pill"><span class="dot" id="linkDot"></span><span id="link">Conectando…</span></span>
+    <div class="hello">Olá,<br><b id="owner">Galvão</b></div>
+  </header>
+
+  <div class="grid">
+    <div class="card span3 dial" id="cBattery"><div class="label" style="position:relative;color:#fff">Bateria</div><div class="big" id="bTemp">--<sup>°</sup></div><div class="sub mono" id="bLevel">--%</div></div>
+
+    <div class="card span3" id="cRings"><div class="rings" id="rings"></div></div>
+
+    <div class="card span6 weather" id="cWeather">
+      <div style="display:flex;justify-content:space-between"><span class="label" id="wCity">Clima</span><span id="wIcon" style="font-size:26px">☀️</span></div>
+      <div style="display:flex;gap:18px;align-items:flex-end;margin-top:6px">
+        <div class="temp" id="wTemp">--°</div>
+        <div style="padding-bottom:8px"><div id="wText" style="font-size:18px">—</div><div class="mono" style="color:var(--muted);font-size:12px" id="wMinMax"></div></div>
+      </div>
+      <div class="hours" id="wHours"></div>
+    </div>
+
+    <div class="card span7" id="cMusic">
+      <h3 class="label" style="color:var(--green)">• Tocando agora</h3>
+      <div class="music">
+        <div class="art" id="mArt">♪</div>
+        <div style="flex:1;min-width:0">
+          <div id="mTitle" style="font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Nada tocando</div>
+          <div id="mArtist" style="color:var(--muted)">Abra o Spotify no celular</div>
+          <div class="bar"><i id="mBar" style="width:0%"></i></div>
+          <div class="mono" style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px"><span id="mPos">0:00</span><span id="mDur">0:00</span></div>
+          <div class="ctrls">
+            <button class="btn round" onclick="media('prev')">⏮</button>
+            <button class="btn round green" id="mPlay" onclick="media('toggle')">▶</button>
+            <button class="btn round" onclick="media('next')">⏭</button>
+            <input type="range" id="vol" min="0" max="15" style="margin-left:auto;accent-color:var(--green);width:140px" oninput="volume(this.value)">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span5 steps" id="cSteps">
+      <div style="display:flex;align-items:center;gap:12px"><span style="font-size:34px;filter:drop-shadow(0 0 12px var(--pink))">🔥</span>
+        <div><div class="label">Sequência</div><div class="mono" style="font-size:28px"><span id="streak">0</span> DIAS</div></div></div>
+      <div class="label" style="margin-top:16px">Passos</div>
+      <div><span class="num" id="steps">0</span><span class="mono" style="color:var(--muted)"> / 10.000</span></div>
+      <div class="bar" style="background:rgba(46,230,107,.15)"><i id="stepsBar" style="width:0%"></i></div>
+    </div>
+
+    <div class="card span5" id="cTasks">
+      <h3 class="label" style="color:var(--text)">Tarefas · <span id="tCount">0</span> pendentes</h3>
+      <div class="input"><input id="tInput" placeholder="Nova tarefa…" onkeydown="if(event.key==='Enter')addTask()"><button class="btn white round" onclick="addTask()">+</button></div>
+      <div class="scroll" id="tasks"></div>
+    </div>
+
+    <div class="card span4" id="cHabits">
+      <h3 class="label" style="color:var(--text)">Hábitos</h3>
+      <div class="scroll" id="habits"></div>
+    </div>
+
+    <div class="card span3" id="cAgenda">
+      <h3 class="label" style="color:var(--text)">Agenda</h3>
+      <div id="events"></div>
+    </div>
+
+    <div class="card span12" id="cNotes">
+      <h3 class="label" style="color:var(--text)">Notas</h3>
+      <div class="input"><input id="nInput" placeholder="Escreva uma nota…" onkeydown="if(event.key==='Enter')addNote()"><button class="btn white round" onclick="addNote()">+</button></div>
+      <div id="notes" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let pin = localStorage.getItem('hubPin') || '';
+let connected = false, firstShown = false, lastArt = null, failCount = 0;
+
+// ---------- relógio ----------
+function tick(){
+  const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  $('date').textContent = d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,'');
+}
+setInterval(tick,1000); tick();
+
+// ---------- comunicação com o celular ----------
+async function api(path, body){
+  const r = await fetch(path, {method: body ? 'POST':'GET', headers:{'X-Hub-Pin':pin,'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 401) { showPin(); throw new Error('pin'); }
+  return r.json();
+}
+function showPin(){ $('pin').style.display='grid'; setTimeout(()=>$('pinInput').focus(),50); }
+function savePin(){ pin = $('pinInput').value.trim(); localStorage.setItem('hubPin',pin); $('pin').style.display='none'; poll(); }
+
+async function poll(){
+  try{
+    const s = await api('/api/state');
+    failCount = 0;
+    render(s);
+    if (!connected){ connected = true; migrateIn(); }
+  }catch(e){
+    if (e.message === 'pin') return;
+    if (++failCount >= 3 && connected){ connected = false; migrateOut(); }
+  }
+}
+setInterval(poll, 1500);
+
+// ---------- desenho ----------
+const icons = c => c<=1?'☀️':c<=2?'⛅':c<=3||c===45||c===48?'☁️':c>=95?'⛈️':(c>=71&&c<=86&&c!==80&&c!==81&&c!==82)?'❄️':'🌧️';
+const fmt = ms => { const s=Math.max(0,Math.floor(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const esc = t => String(t).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+function ring(p,color,icon,label){
+  const r=18,c=2*Math.PI*r;
+  return `<div class="ringrow"><svg class="ring" width="44" height="44" viewBox="0 0 44 44">
+    <circle cx="22" cy="22" r="${r}" stroke="#2a2a2c"/>
+    <circle cx="22" cy="22" r="${r}" stroke="${color}" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 22 22)"/>
+    <text x="22" y="27" text-anchor="middle" font-size="14">${icon}</text></svg>
+    <span class="mono" style="font-size:16px">${label}</span></div>`;
+}
+
+function render(s){
+  $('owner').textContent = s.owner;
+  $('link').textContent = `${s.device} · ${s.via}`;
+  // bateria
+  const b = s.battery;
+  $('bTemp').innerHTML = Math.round(b.temp)+'<sup>°</sup>';
+  $('bLevel').textContent = b.level+'%'+(b.charging?' ⚡':'');
+  $('cBattery').style.setProperty('--hot', b.temp>=40?'#ff3b6b':b.temp>=34?'#ff6a1a':'#f5d90a');
+  // anéis
+  const tDone = s.tasks.filter(t=>t.done).length, tp = s.tasks.length? tDone/s.tasks.length:0;
+  const hDone = s.habits.filter(h=>h.done).length, hp = s.habits.length? hDone/s.habits.length:0;
+  $('rings').innerHTML = ring(b.level/100,'#ff6a1a','🔋',b.level+'%') + ring(tp,'#2ee66b','✓',Math.round(tp*100)+'%') + ring(hp,'#f5d90a','🔥',Math.round(hp*100)+'%');
+  // clima
+  if (s.weather){
+    const w = s.weather;
+    $('wCity').textContent = '📍 '+w.city; $('wIcon').textContent = icons(w.code);
+    $('wTemp').textContent = w.temp+'°'; $('wText').textContent = w.text;
+    $('wMinMax').textContent = `sensação ${w.feels}° · ↑${w.max}° ↓${w.min}° · ☂ ${w.rain}%`;
+    $('wHours').innerHTML = w.hours.map(h=>`<div><div class="mono" style="color:var(--muted)">${h.h}</div><div style="font-size:18px;margin:4px 0">${icons(h.c)}</div><div>${h.t}°</div></div>`).join('');
+  }
+  // música
+  if (s.media){
+    const m = s.media;
+    $('mTitle').textContent = m.title || 'Sem título'; $('mArtist').textContent = m.artist;
+    $('mPlay').textContent = m.playing ? '⏸' : '▶';
+    $('mBar').style.width = (m.dur? Math.min(100, m.pos/m.dur*100):0)+'%';
+    $('mPos').textContent = fmt(m.pos); $('mDur').textContent = fmt(m.dur);
+    if (m.art !== lastArt){ lastArt = m.art; $('mArt').style.backgroundImage = m.art!==null ? `url(/api/art?pin=${pin}&k=${m.art})` : ''; $('mArt').textContent = m.art!==null?'':'♪'; }
+  }
+  if (s.volumeMax){ $('vol').max = s.volumeMax; if (document.activeElement !== $('vol')) $('vol').value = s.volume; }
+  // passos
+  $('streak').textContent = s.streak;
+  $('steps').textContent = s.steps.toLocaleString('pt-BR');
+  $('stepsBar').style.width = Math.min(100, s.steps/s.stepGoal*100)+'%';
+  // tarefas
+  $('tCount').textContent = s.tasks.filter(t=>!t.done).length;
+  $('tasks').innerHTML = s.tasks.map(t=>`<div class="row ${t.done?'done':''}" onclick="toggleTask(${t.id})">
+      <div class="check">${t.done?'✓':''}</div><span class="t">${esc(t.text)}</span>
+      <span class="x" onclick="event.stopPropagation();delTask(${t.id})">✕</span></div>`).join('') || '<div style="color:var(--faint)">Nenhuma tarefa.</div>';
+  // hábitos
+  const D = ['S','T','Q','Q','S','S','D'], today = (new Date().getDay()+6)%7;
+  $('habits').innerHTML = s.habits.map(h=>`<div class="habit" style="--c:${h.color}">
+      <div style="display:flex;justify-content:space-between"><b>${esc(h.name)}</b><span class="mono">🔥 ${h.streak}</span></div>
+      <div class="week">${h.week.map((on,i)=>`<b class="${on?'on':''} ${i===6?'today':''}" ${i===6?`onclick="toggleHabit(${h.id})"`:''}>${on?'✓':D[(today-6+i+14)%7]}</b>`).join('')}</div></div>`).join('') || '<div style="color:var(--faint)">Crie hábitos no celular.</div>';
+  // agenda
+  $('events').innerHTML = s.events.map(e=>`<div class="row" style="cursor:default"><span style="width:4px;height:30px;border-radius:4px;background:var(--blue)"></span><div><div>${esc(e.title)}</div><div class="mono" style="color:var(--muted);font-size:11px">${esc(e.when)}</div></div></div>`).join('') || '<div style="color:var(--faint)">Nada marcado.</div>';
+  // notas
+  $('notes').innerHTML = s.notes.map(n=>`<div class="row" style="flex-direction:column;align-items:flex-start;cursor:default">
+      <div style="display:flex;width:100%"><span class="label">${esc(n.date)}</span><span class="x" style="cursor:pointer" onclick="delNote(${n.id})">✕</span></div>
+      <div>${esc(n.text)}</div></div>`).join('');
+}
+
+// ---------- ações ----------
+const media = a => api('/api/media',{action:a}).then(poll);
+let volT; const volume = v => { clearTimeout(volT); volT = setTimeout(()=>api('/api/media',{action:'volume',value:+v}),120); };
+function addTask(){ const v=$('tInput').value.trim(); if(!v)return; $('tInput').value=''; api('/api/task/add',{text:v}).then(poll); }
+const toggleTask = id => api('/api/task/toggle',{id}).then(poll);
+const delTask = id => api('/api/task/delete',{id}).then(poll);
+function addNote(){ const v=$('nInput').value.trim(); if(!v)return; $('nInput').value=''; api('/api/note/add',{text:v}).then(poll); }
+const delNote = id => api('/api/note/delete',{id}).then(poll);
+const toggleHabit = id => api('/api/habit/toggle',{id}).then(poll);
+
+// ---------- efeito de migração: os cards saem voando do celular ----------
+const fx = $('fx'), g = fx.getContext('2d'); let parts = [];
+function resize(){ fx.width = innerWidth*devicePixelRatio; fx.height = innerHeight*devicePixelRatio; }
+addEventListener('resize', resize); resize();
+function burst(x,y,tx,ty,color){
+  for (let i=0;i<14;i++) parts.push({x,y,tx:tx+(Math.random()-.5)*120,ty:ty+(Math.random()-.5)*80,t:0,d:.012+Math.random()*.02,c:color,s:1+Math.random()*2.5});
+}
+(function loop(){
+  g.clearRect(0,0,fx.width,fx.height);
+  parts = parts.filter(p=>p.t<1);
+  for (const p of parts){
+    p.t += p.d; const e = 1-Math.pow(1-p.t,3);
+    const x = (p.x+(p.tx-p.x)*e)*devicePixelRatio, y = (p.y+(p.ty-p.y)*e)*devicePixelRatio;
+    g.globalAlpha = 1-p.t; g.fillStyle = p.c; g.shadowColor = p.c; g.shadowBlur = 14;
+    g.beginPath(); g.arc(x,y,p.s*devicePixelRatio,0,7); g.fill();
+  }
+  requestAnimationFrame(loop);
+})();
+
+const colors = ['#ff6a1a','#2ee66b','#7b5cff','#ff3b6b','#f5d90a','#3b9bff'];
+function phoneCenter(){ return {x:innerWidth/2, y:innerHeight/2}; }
+
+function migrateIn(){
+  const app = $('app'), phone = $('phone'), c = phoneCenter();
+  $('phoneMsg').textContent = 'Migrando do celular…';
+  phone.classList.remove('hide');
+  const cards = [...document.querySelectorAll('.card')];
+  // posiciona cada card "dentro" do celular, sem animação
+  app.style.visibility = 'visible';
+  cards.forEach(el=>{
+    el.style.transition = 'none';
+    const r = el.getBoundingClientRect();
+    const dx = c.x - (r.left + r.width/2), dy = c.y - (r.top + r.height/2);
+    el.style.transform = `translate(${dx}px,${dy}px) scale(.12)`;
+    el.style.opacity = '0';
+  });
+  // depois de um respiro, solta os cards em sequência
+  setTimeout(()=>{
+    cards.forEach((el,i)=>{
+      setTimeout(()=>{
+        const r = el.getBoundingClientRect();
+        el.style.transition = 'transform .95s cubic-bezier(.16,1,.3,1), opacity .5s ease';
+        el.style.transform = 'none'; el.style.opacity = '1';
+        burst(c.x, c.y, r.left + r.width/2, r.top + r.height/2, colors[i % colors.length]);
+      }, i*85);
+    });
+    setTimeout(()=>phone.classList.add('hide'), cards.length*85 + 250);
+  }, 900);
+  firstShown = true;
+}
+
+function migrateOut(){
+  const phone = $('phone'), c = phoneCenter();
+  const cards = [...document.querySelectorAll('.card')];
+  cards.reverse().forEach((el,i)=>{
+    setTimeout(()=>{
+      const r = el.getBoundingClientRect();
+      el.style.transition = 'transform .7s cubic-bezier(.7,0,.84,0), opacity .6s ease';
+      el.style.transform = `translate(${c.x-(r.left+r.width/2)}px,${c.y-(r.top+r.height/2)}px) scale(.1)`;
+      el.style.opacity = '0';
+    }, i*50);
+  });
+  setTimeout(()=>{ $('phoneMsg').textContent = 'Celular desconectado. Conecte de novo pelo cabo ou Wi-Fi.'; phone.classList.remove('hide'); }, 300);
+}
+
+// primeira tentativa
+fetch('/api/ping').then(r=>r.json()).then(p=>{ if (p.needPin && !pin) showPin(); else poll(); }).catch(()=>{ $('phoneMsg').textContent='Procurando o celular…'; });
+</script>
+</body>
+</html>

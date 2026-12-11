@@ -1,0 +1,92 @@
+# ============================================================
+#  Galvas Hub - ajudante do notebook (Windows)
+#  Fica rodando escondido. Quando o celular conecta:
+#   - pelo cabo USB  -> liga a porta via adb e abre o Hub
+#   - pelo Wi-Fi     -> ouve o aviso do celular e abre o Hub
+#  O Hub abre como uma janela de app (Edge em modo app).
+# ============================================================
+$ErrorActionPreference = 'SilentlyContinue'
+$Port = 8765
+$BeaconPort = 8766
+$HubProfile = Join-Path $env:APPDATA 'GalvasHub\janela'
+
+function Find-Adb {
+    $roots = @((Join-Path $env:LOCALAPPDATA 'Android\Sdk'), $env:ANDROID_HOME, $env:ANDROID_SDK_ROOT) | Where-Object { $_ }
+    $c = $roots | ForEach-Object { Join-Path $_ 'platform-tools\adb.exe' } | Where-Object { Test-Path $_ }
+    if ($c) { return @($c)[0] }
+    $cmd = Get-Command adb.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+function Find-Edge {
+    $c = @(
+        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
+    ) | Where-Object { Test-Path $_ }
+    if ($c) { return @($c)[0] }
+    return $null
+}
+
+# A janela do Hub já está aberta?
+function Hub-WindowOpen {
+    $p = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" |
+        Where-Object { $_.CommandLine -like '*GalvasHub\janela*' }
+    return [bool]$p
+}
+
+function Open-Hub([string]$url) {
+    if (Hub-WindowOpen) { return }
+    $edge = Find-Edge
+    if ($edge) {
+        Start-Process $edge "--app=$url --user-data-dir=`"$HubProfile`" --window-size=1366,860 --no-first-run"
+    } else {
+        Start-Process $url
+    }
+}
+
+function Hub-Alive([string]$base) {
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "$base/api/ping"
+        return ($r.Content -like '*"hub"*')
+    } catch { return $false }
+}
+
+$adb = Find-Adb
+$udp = New-Object System.Net.Sockets.UdpClient
+$udp.Client.SetSocketOption([System.Net.Sockets.SocketOptionLevel]::Socket, [System.Net.Sockets.SocketOptionName]::ReuseAddress, $true)
+$udp.Client.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, $BeaconPort)))
+$udp.Client.ReceiveTimeout = 1500
+
+$usbWasOn = $false
+$wifiSeen = @{}   # ip -> hora do último aviso
+
+while ($true) {
+    # ---------- cabo USB ----------
+    $usbOn = $false
+    if ($adb) {
+        $devs = (& $adb devices) | Select-String "`tdevice$"
+        if ($devs) {
+            & $adb forward "tcp:$Port" "tcp:$Port" | Out-Null
+            $usbOn = Hub-Alive "http://127.0.0.1:$Port"
+        }
+    }
+    if ($usbOn -and -not $usbWasOn) { Open-Hub "http://127.0.0.1:$Port" }
+    $usbWasOn = $usbOn
+
+    # ---------- Wi-Fi ----------
+    try {
+        $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+        $bytes = $udp.Receive([ref]$ep)
+        $msg = [Text.Encoding]::UTF8.GetString($bytes)
+        if ($msg.StartsWith('GALVASHUB|')) {
+            $parts = $msg.Split('|')
+            $ip = $parts[1]; $p = $parts[2]
+            $isNew = -not $wifiSeen.ContainsKey($ip) -or ((Get-Date) - $wifiSeen[$ip]).TotalSeconds -gt 20
+            $wifiSeen[$ip] = Get-Date
+            if ($isNew -and -not $usbOn) { Open-Hub "http://${ip}:$p" }
+        }
+    } catch { }
+
+    Start-Sleep -Milliseconds 500
+}

@@ -168,6 +168,13 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Recarrega o que foi mudado por fora (pelo notebook, por exemplo). */
+    fun reload() {
+        tasks.clear(); tasks.addAll(store.loadTasks())
+        notes.clear(); notes.addAll(store.loadNotes())
+        habits.clear(); habits.addAll(store.loadHabits())
+    }
+
     fun setKeepScreenOn(on: Boolean) {
         keepScreenOn.value = on
         store.putBool("keepOn", on)
