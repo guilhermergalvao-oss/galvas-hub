@@ -254,9 +254,6 @@ private fun MacroEditor(start: Macro, onSave: (Macro) -> Unit, onDelete: () -> U
 }
 
 @Composable
-private fun Modifier.verticalScroll(rememberScrollState()): Modifier = this.then(Modifier.verticalScroll(rememberScrollState()))
-
-@Composable
 private fun StepValueDialog(type: String, onDone: (MacroStep) -> Unit, onClose: () -> Unit) {
     val dm = LocalContext.current.resources.displayMetrics
     var secs by remember { mutableStateOf("1") }
