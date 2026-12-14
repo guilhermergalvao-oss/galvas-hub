@@ -187,6 +187,10 @@ class AppVolumeService : AccessibilityService(), android.speech.tts.TextToSpeech
         }
     }
 
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { Briefing.onUnlock(applicationContext) }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         store = Store(this)
@@ -203,6 +207,8 @@ class AppVolumeService : AccessibilityService(), android.speech.tts.TextToSpeech
             this, volReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED,
         )
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        // desbloqueou o celular: resumo da manhã (uma vez por dia)
+        ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
         syncEdge()
         instance = this
         tts = android.speech.tts.TextToSpeech(applicationContext, this)
@@ -211,6 +217,7 @@ class AppVolumeService : AccessibilityService(), android.speech.tts.TextToSpeech
     override fun onDestroy() {
         runCatching { unregisterReceiver(fxReceiver) }
         runCatching { unregisterReceiver(volReceiver) }
+        runCatching { unregisterReceiver(unlockReceiver) }
         runCatching { prefs.unregisterOnSharedPreferenceChangeListener(prefListener) }
         sessions.values.forEach { runCatching { it.fx.release() } }
         sessions.clear()

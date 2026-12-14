@@ -63,12 +63,13 @@ class AssistActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { HubTheme { AssistOverlay(vm) { finish() } } }
+        val briefing = intent?.getBooleanExtra("briefing", false) == true
+        setContent { HubTheme { AssistOverlay(vm, briefing) { finish() } } }
     }
 }
 
 @Composable
-private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
+private fun AssistOverlay(vm: HubViewModel, briefing: Boolean = false, close: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     val engine = remember { CommandEngine(ctx, vm) }
@@ -106,8 +107,21 @@ private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
     voice.onFinal = { answer(it) }
     voice.onFail = { reply = it; sad = true; lastActive = System.currentTimeMillis() }
 
-    // começa ouvindo assim que abre
+    // começa ouvindo assim que abre (ou, de manhã, fala o resumo do dia)
     LaunchedEffect(Unit) {
+        if (briefing) {
+            thinking = true
+            vm.refreshWeather(); vm.refreshAgenda()
+            var waited = 0
+            while (vm.weather.value == null && waited < 5000) { delay(250); waited += 250 }
+            delay(600) // dá tempo da voz do celular ficar pronta
+            val text = com.galvas.hub.system.Briefing.text(ctx, vm)
+            thinking = false
+            reply = text; sad = false
+            voice.speak(text)
+            lastActive = System.currentTimeMillis()
+            return@LaunchedEffect
+        }
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             delay(350); voice.start()
         } else {
@@ -165,8 +179,9 @@ private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
                         reply.isNotBlank() -> reply
                         else -> "Toque no microfone"
                     },
-                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-                    maxLines = 4, modifier = Modifier.padding(vertical = 8.dp),
+                    color = Color.White, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    maxLines = if (briefing) 8 else 4, fontSize = if (briefing) 15.sp else 17.sp,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
                 Box(
                     Modifier.size(56.dp).clip(CircleShape).background(if (voice.listening) Hub.Purple else Color.White)

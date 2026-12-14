@@ -238,7 +238,7 @@ private fun EdgeContent(ctx: Context, expanded: MutableState<Boolean>) {
     LaunchedEffect(expanded.value) {
         if (expanded.value) {
             data = readEdgeData(ctx)
-            apps = Wheel.load(ctx)
+            apps = Wheel.load(ctx).let { l -> if (Focus.isActive(ctx)) l.filterNot { Focus.isSocial(it.pkg) } else l }
             opacity = store.getLong("edgeAlpha", 60) / 100f
         }
     }

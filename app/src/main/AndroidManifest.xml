@@ -124,6 +124,10 @@
 
         <!-- Lembrete diário (e reagendar quando o celular liga) -->
         <receiver
+            android:name=".system.RoutineReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".system.ReminderReceiver"
             android:exported="true">
             <intent-filter>

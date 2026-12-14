@@ -86,30 +86,68 @@ class Store(ctx: Context) {
     fun putBool(key: String, value: Boolean) = p.edit().putBoolean(key, value).apply()
 
     // ---------- Backup ----------
-    fun exportAll(): String = JSONObject()
-        .put("app", "GalvasHub").put("version", 1)
-        .put("tasks", JSONArray(p.getString("tasks", "[]")))
-        .put("notes", JSONArray(p.getString("notes", "[]")))
-        .put("habits", JSONArray(p.getString("habits", "[]")))
-        .toString(2)
+    /** Chaves que NÃO vão para o backup (senhas, tokens e coisas só deste aparelho). */
+    private val secret = setOf("aiKey", "pinToken", "bkGhToken", "pcMacs", "pcIp", "desktopPin", "briefDay", "focusEnd")
+
+    /** Tudo do app (tarefas, hábitos, humor, cofre, gastos, macros, ajustes…), menos senhas e tokens. */
+    fun exportAll(): String {
+        val all = JSONObject()
+        p.all.forEach { (k, v) ->
+            if (k in secret || v == null) return@forEach
+            all.put(k, when (v) {
+                is String -> JSONObject().put("t", "s").put("v", v)
+                is Boolean -> JSONObject().put("t", "b").put("v", v)
+                is Int -> JSONObject().put("t", "i").put("v", v)
+                is Long -> JSONObject().put("t", "l").put("v", v)
+                is Float -> JSONObject().put("t", "f").put("v", v.toDouble())
+                else -> return@forEach
+            })
+        }
+        return JSONObject().put("app", "GalvasHub").put("version", 2)
+            .put("date", java.time.LocalDateTime.now().toString())
+            .put("tasks", JSONArray(p.getString("tasks", "[]")))
+            .put("notes", JSONArray(p.getString("notes", "[]")))
+            .put("habits", JSONArray(p.getString("habits", "[]")))
+            .put("all", all)
+            .toString(2)
+    }
 
     /** Troca os dados pelos do arquivo. Lança exceção se o arquivo for inválido. */
     fun importAll(text: String) {
         val o = JSONObject(text)
-        val tasks = o.optJSONArray("tasks") ?: JSONArray()
-        val notes = o.optJSONArray("notes") ?: JSONArray()
-        val habits = o.optJSONArray("habits") ?: JSONArray()
-        val old = listOf("tasks", "notes", "habits").associateWith { p.getString(it, null) }
-        p.edit()
-            .putString("tasks", tasks.toString())
-            .putString("notes", notes.toString())
-            .putString("habits", habits.toString())
-            .commit()
+        val snapshot = HashMap(p.all)
         try {
+            val ed = p.edit()
+            val all = o.optJSONObject("all")
+            if (all != null) {
+                // versão 2: restaura tudo
+                all.keys().forEach { k ->
+                    if (k in secret) return@forEach
+                    val e = all.getJSONObject(k)
+                    when (e.getString("t")) {
+                        "s" -> ed.putString(k, e.getString("v"))
+                        "b" -> ed.putBoolean(k, e.getBoolean("v"))
+                        "i" -> ed.putInt(k, e.getInt("v"))
+                        "l" -> ed.putLong(k, e.getLong("v"))
+                        "f" -> ed.putFloat(k, e.getDouble("v").toFloat())
+                    }
+                }
+            } else {
+                ed.putString("tasks", (o.optJSONArray("tasks") ?: JSONArray()).toString())
+                    .putString("notes", (o.optJSONArray("notes") ?: JSONArray()).toString())
+                    .putString("habits", (o.optJSONArray("habits") ?: JSONArray()).toString())
+            }
+            ed.commit()
             loadTasks(); loadNotes(); loadHabits() // valida lendo de volta
         } catch (e: Exception) {
-            val ed = p.edit()
-            old.forEach { (k, v) -> if (v == null) ed.remove(k) else ed.putString(k, v) }
+            val ed = p.edit().clear()
+            snapshot.forEach { (k, v) ->
+                when (v) {
+                    is String -> ed.putString(k, v); is Boolean -> ed.putBoolean(k, v); is Int -> ed.putInt(k, v)
+                    is Long -> ed.putLong(k, v); is Float -> ed.putFloat(k, v)
+                    is Set<*> -> ed.putStringSet(k, v.filterIsInstance<String>().toSet())
+                }
+            }
             ed.commit()
             throw e
         }

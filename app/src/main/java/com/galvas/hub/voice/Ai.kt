@@ -119,6 +119,52 @@ object Ai {
         }
     }
 
+    /**
+     * Leitor de documentos: manda as páginas (fotos em JPEG ou um PDF) e a pergunta.
+     * [history] = conversa anterior sobre o mesmo documento (pergunta, resposta).
+     */
+    suspend fun askDoc(store: Store, pages: List<Pair<String, String>>, question: String, history: List<Pair<String, String>>): String =
+        withContext(Dispatchers.IO) {
+            val key = key(store)
+            if (key.isBlank()) return@withContext "Para ler documentos, ligue a IA no card da IA da aba Assistente."
+            val sys = """
+                Você é o assistente de estudos do $OWNER, aluno de curso técnico em Manutenção de Máquinas Pesadas no SENAI.
+                Você recebe páginas de um documento (apostila, manual de máquina, prova, trabalho).
+                Leia com atenção o que está de verdade no documento. Responda em português do Brasil, com palavras simples.
+                Para resumir, use tópicos curtos começando com "- ". Explique termos técnicos quando aparecerem.
+                Se a resposta não estiver no documento, diga isso e só depois complete com o que você sabe, deixando claro.
+                Não use asteriscos nem markdown de negrito.
+            """.trimIndent()
+            val contents = JSONArray()
+            val first = JSONArray()
+            pages.forEach { (mime, b64) -> first.put(JSONObject().put("inlineData", JSONObject().put("mimeType", mime).put("data", b64))) }
+            val firstQ = history.firstOrNull()?.first ?: question
+            first.put(JSONObject().put("text", firstQ))
+            contents.put(JSONObject().put("role", "user").put("parts", first))
+            history.forEachIndexed { i, (q, a) ->
+                if (i > 0) contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", q))))
+                contents.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", a))))
+            }
+            if (history.isNotEmpty()) contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", question))))
+            val body = JSONObject()
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sys))))
+                .put("contents", contents)
+                .put("generationConfig", JSONObject().put("maxOutputTokens", 1500).put("temperature", 0.3))
+                .toString()
+            var result = call(model(store), key, body)
+            if (result.code == 404 && model(store) != FALLBACK_MODEL) result = call(FALLBACK_MODEL, key, body)
+            when (result.code) {
+                200 -> parse(result.body) ?: "Não consegui entender a resposta da IA."
+                400 -> "A IA não conseguiu ler esse arquivo. Tente fotos mais nítidas ou um PDF menor."
+                401, 403 -> "A chave da IA parece inválida. Confira no card da IA."
+                413 -> "O documento ficou grande demais. Mande menos páginas por vez."
+                429 -> "Você chegou no limite grátis da IA por agora. Tente mais tarde."
+                -1 -> if (result.body == "sem internet") "Sem internet para ler o documento."
+                      else "Não consegui falar com a IA (${result.body}). Tente de novo."
+                else -> "A IA deu erro (${result.code}). Tente de novo."
+            }
+        }
+
     private data class Res(val code: Int, val body: String)
 
     /** Chama a IA; se a conexão falhar, tenta mais uma vez antes de desistir. */

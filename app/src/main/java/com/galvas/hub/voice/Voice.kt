@@ -190,6 +190,39 @@ class CommandEngine(private val ctx: Context, private val vm: HubViewModel) {
 
         fun has(vararg words: String) = words.any { t.contains(it) }
 
+        // ---- Gastos ----
+        if (has("quanto gastei", "quanto eu gastei", "meus gastos", "total de gastos")) {
+            val list = com.galvas.hub.system.Expenses.load(ctx)
+            val month = java.time.LocalDate.now().withDayOfMonth(1)
+            val tot = com.galvas.hub.system.Expenses.monthTotal(list, month)
+            val top = list.filter { com.galvas.hub.system.Expenses.monthOf(it) == month }.groupBy { it.cat }
+                .mapValues { e -> e.value.sumOf { it.amount } }.maxByOrNull { it.value }
+            return if (tot == 0.0) "Você ainda não anotou gastos este mês."
+            else "Este mês você gastou ${"%.2f".format(PT, tot)} reais" + (top?.let { ", a maior parte com ${it.key.lowercase(PT)}" } ?: "") + "."
+        }
+        if (has("gastei", "paguei", "comprei", "gasto de") && Regex("\\d").containsMatchIn(t)) {
+            val p = com.galvas.hub.system.Expenses.parse(src) ?: return "Não entendi o valor. Fale tipo: gastei 15 reais no lanche."
+            val e = com.galvas.hub.system.Expenses.add(ctx, p.first, p.second)
+            return "Anotado: ${"%.2f".format(PT, e.amount)} reais em ${e.desc.lowercase(PT)}, na categoria ${e.cat}."
+        }
+
+        // ---- Modo foco ----
+        if (has("modo foco", "modo estudo", "hora de estudar", "vou estudar", "foco de") && !has("para", "parar", "desliga", "cancela")) {
+            val min = Regex("(\\d+)\\s*min").find(t)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(5, 180) ?: 25
+            val silenced = com.galvas.hub.system.Focus.start(ctx, min)
+            return "Foco de $min minutos começou. " + if (silenced) "Silenciei o celular. Bons estudos!" else "Bons estudos! Para silenciar sozinho, libere o Não perturbe para o Galvas Hub."
+        }
+        if (has("foco", "estudo") && has("para", "parar", "desliga", "cancela", "termina")) {
+            if (!com.galvas.hub.system.Focus.isActive(ctx)) return "O modo foco não está ligado."
+            com.galvas.hub.system.Focus.cancel(ctx)
+            return "Parei o foco. O som voltou."
+        }
+
+        // ---- Resumo do dia ----
+        if (has("resumo do dia", "resumo de hoje", "como esta meu dia", "como vai ser meu dia", "me da um resumo")) {
+            return com.galvas.hub.system.Briefing.text(ctx, vm)
+        }
+
         // ---- Tarefas ----
         if (has("tarefa") && has("quais", "minhas tarefas", "lista", "ler", "falta")) {
             val pend = vm.tasks.filter { !it.done }

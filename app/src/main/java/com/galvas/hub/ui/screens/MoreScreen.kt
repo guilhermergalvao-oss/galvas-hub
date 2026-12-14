@@ -31,6 +31,10 @@ import com.galvas.hub.ui.theme.Hub
 private data class Tool(val tab: Int, val icon: ImageVector, val title: String, val sub: String, val color: Color)
 
 private val tools = listOf(
+    Tool(Tabs.FOCUS, Icons.Rounded.Timer, "Modo foco", "Estudar sem distração", Hub.Purple),
+    Tool(Tabs.EXPENSES, Icons.Rounded.ReceiptLong, "Gastos", "Para onde vai o dinheiro", Hub.Green),
+    Tool(Tabs.DOCS, Icons.Rounded.DocumentScanner, "Leitor de documentos", "Foto ou PDF: a IA resume", Hub.Blue),
+    Tool(Tabs.ROUTINE, Icons.Rounded.WbSunny, "Resumo e backup", "Manhã falada e cópia de tudo", Hub.Yellow),
     Tool(Tabs.MARKET, Icons.Rounded.ShowChart, "Bolsa e Bitcoin", "Ações, cripto e dólar", Hub.Green),
     Tool(Tabs.VAULT, Icons.Rounded.Savings, "Cofre", "Metas de dinheiro guardado", Hub.Pink),
     Tool(Tabs.DIAG, Icons.Rounded.Speed, "Diagnóstico", "O que pode estar travando", Hub.Yellow),

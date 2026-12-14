@@ -126,6 +126,17 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 - **Fundo do notebook**: escolha uma foto no celular e ela vira o papel de parede da janela do Hub no notebook.
 - **Atualizar-Celular.bat** (pasta notebook): compila e instala a versão nova no celular pelo cabo, sem abrir o Android Studio.
 
+## Rotina (aba Mais)
+- **Modo foco**: timer de 15/25/50 min. Silencia o celular (Não perturbe), tira as redes sociais da barra lateral e, quando acaba,
+  marca o hábito "Foco" (conta na sequência). Por voz: "modo foco de 50 minutos" / "para o foco".
+- **Gastos**: fale "gastei 15 reais no lanche" ou anote na tela. Categorias automáticas, gráfico do mês, comparação com o mês passado
+  e ligação com o Cofre. Por voz: "quanto gastei".
+- **Leitor de documentos**: foto das páginas (ou PDF até 15 MB) e a IA resume, explica, cria perguntas de prova ou responde dúvidas.
+- **Resumo da manhã**: no primeiro desbloqueio da manhã (5h–11h, ajustável) o personagem fala clima, agenda, tarefas, sequência e gastos.
+  Precisa do serviço de Acessibilidade ligado. Por voz: "resumo do dia".
+- **Backup automático**: todo dia salva `Downloads/GalvasHub/galvas-hub-backup.json` (tudo, menos senhas/tokens).
+  Opcional: também num repositório privado do GitHub com um token. Para restaurar: card Backup > Importar.
+
 ## Onde mexer
 | O que | Arquivo |
 |---|---|

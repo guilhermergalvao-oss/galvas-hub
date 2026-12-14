@@ -2,4 +2,6 @@
 <paths>
     <!-- APK baixado das atualizações -->
     <cache-path name="updates" path="updates/" />
+    <!-- fotos tiradas no leitor de documentos -->
+    <cache-path name="docs" path="docs/" />
 </paths>
