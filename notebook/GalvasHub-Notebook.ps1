@@ -74,10 +74,13 @@ while ($true) {
     # ---------- cabo USB ----------
     $usbOn = $false
     if ($adb) {
-        $devs = (& $adb devices) | Select-String "`tdevice$"
-        if ($devs) {
-            & $adb forward "tcp:$Port" "tcp:$Port" | Out-Null
-            $usbOn = Hub-Alive "http://127.0.0.1:$Port"
+        # lista os aparelhos; com o emulador aberto junto, o adb precisa saber qual usar.
+        # Prefere o celular de verdade; se o Hub não responder nele, tenta os outros (emulador).
+        $serials = @((& $adb devices) | Select-String "`tdevice$" | ForEach-Object { ($_.Line -split "`t")[0] })
+        $serials = @($serials | Where-Object { $_ -notlike 'emulator-*' }) + @($serials | Where-Object { $_ -like 'emulator-*' })
+        foreach ($sn in $serials) {
+            & $adb -s $sn forward "tcp:$Port" "tcp:$Port" | Out-Null
+            if (Hub-Alive "http://127.0.0.1:$Port") { $usbOn = $true; break }
         }
     }
     if ($usbOn -and -not $usbWasOn) { Open-Hub "http://127.0.0.1:$Port"; Report-Pc "http://127.0.0.1:$Port" }
