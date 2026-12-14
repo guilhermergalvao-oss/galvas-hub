@@ -98,9 +98,9 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- Hábitos ----------
-    fun addHabit(name: String, color: Long) {
+    fun addHabit(name: String, color: Long, icon: String = "") {
         if (name.isBlank()) return
-        habits.add(Habit(newId(), name.trim(), color, emptySet()))
+        habits.add(Habit(newId(), name.trim(), color, emptySet(), icon.trim(), created = System.currentTimeMillis()))
         store.saveHabits(habits)
         changed()
     }
@@ -110,6 +110,32 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         if (i < 0) return
         val h = habits[i]
         habits[i] = h.copy(days = if (day in h.days) h.days - day else h.days + day)
+        store.saveHabits(habits)
+        changed()
+    }
+
+    /** Check-in: marca o dia e soma mais um (✓ x 2, x 3…). */
+    fun checkIn(id: Long, day: Long = today()) {
+        val i = habits.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val h = habits[i]
+        val now = java.time.LocalTime.now()
+        habits[i] = h.copy(
+            days = h.days + day,
+            counts = h.counts + (day to h.countOn(day) + 1),
+            times = h.times + (day to now.hour * 60 + now.minute),
+        )
+        store.saveHabits(habits)
+        changed()
+    }
+
+    /** Desfaz um check-in do dia. */
+    fun undoCheckIn(id: Long, day: Long = today()) {
+        val i = habits.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val h = habits[i]
+        val c = h.countOn(day) - 1
+        habits[i] = if (c <= 0) h.copy(days = h.days - day, counts = h.counts - day) else h.copy(counts = h.counts + (day to c))
         store.saveHabits(habits)
         changed()
     }

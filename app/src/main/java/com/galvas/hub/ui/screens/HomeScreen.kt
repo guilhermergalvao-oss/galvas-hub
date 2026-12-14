@@ -225,14 +225,8 @@ fun StreakCard(vm: HubViewModel, onClick: (() -> Unit)? = null) {
 
     GlassCard(radius = 34.dp, glow = Hub.Pink, padding = 22.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(46.dp).drawBehind {
-                    drawCircle(Brush.radialGradient(listOf(Hub.Pink.copy(alpha = 0.55f), Color.Transparent)), size.width)
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.LocalFireDepartment, null, tint = Hub.Pink, modifier = Modifier.size(44.dp))
-            }
+            // pet da sequência (imagem 3): o fogo cresce com os dias seguidos
+            com.galvas.hub.ui.face.StreakPet(Modifier.size(width = 64.dp, height = 78.dp), vm.bestStreak())
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Label("Sequência", Hub.Muted)

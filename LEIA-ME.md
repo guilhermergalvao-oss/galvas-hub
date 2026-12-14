@@ -95,6 +95,18 @@ Usa a mesma Acessibilidade da barra lateral + a IA ligada (para analisar).
   ocupando a parte de cima da tela. Toque fora para fechar.
 - Sem foto, aparece um rosto rabiscado. A cor dos rabiscos dá para trocar no mesmo card.
 
+## Personagem, pet e logo
+- Assistente: personagem de fogo (amarelo = normal, roxo = quando não entende ou dá erro). Quando fala, o fogo balança e brilha a cada palavra.
+  Dá para trocar para o "Rosto colagem" no card "Visual do assistente".
+- Pet da sequência: o fogo da cabeça cresce conforme os dias seguidos; sequência zerada = pet apagado (sem cor).
+- Ícone do app: a logo vermelha.
+
+## Hábitos em grade e Humor
+- Aba Hábitos: cards coloridos com quadradinhos (10 semanas). Toque em "Check-In" (toque de novo = ✓ x 2…; segure para desfazer).
+  Toque no card para ver sequência, maior sequência, total, horário médio, meta de 30 dias e registros por mês.
+- Botão "Humor" no topo da aba: check-in com a carinha e o medidor (arraste para os lados), o que está fazendo/onde/com quem,
+  resumo do ano (um quadradinho por dia) e gráfico da semana.
+
 ## Respostas por notificação
 Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notificação) ou "Notificar" (sempre notificação).
 

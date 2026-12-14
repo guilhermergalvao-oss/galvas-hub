@@ -78,12 +78,14 @@ private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var reply by remember { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
+    var sad by remember { mutableStateOf(false) }
     var lastActive by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     DisposableEffect(Unit) { onDispose { voice.release() } }
 
     fun deliver(q: String, r: String) {
         reply = r
+        sad = r == CommandEngine.UNKNOWN || r.contains("erro", true) || r.startsWith("Sem internet") || r.startsWith("Não consegui")
         vm.chat.add(ChatMsg(true, q)); vm.chat.add(ChatMsg(false, r))
         if (ReplyMode.shouldNotify(ctx, ReplyMode.get(store))) AssistantNotify.reply(ctx, q, r) else voice.speak(r)
         lastActive = System.currentTimeMillis()
@@ -104,7 +106,7 @@ private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
     }
 
     voice.onFinal = { answer(it) }
-    voice.onFail = { reply = it; lastActive = System.currentTimeMillis() }
+    voice.onFail = { reply = it; sad = true; lastActive = System.currentTimeMillis() }
 
     // começa ouvindo assim que abre
     LaunchedEffect(Unit) {
@@ -151,14 +153,24 @@ private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     SmallBtn(Icons.Rounded.Close) { close() }
                 }
-                CollageFace(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    mode = mode,
-                    level = if (mode == FaceMode.LISTENING) voice.level else 0f,
-                    wordTick = voice.wordTick,
-                    accent = FaceStore.accent(ctx),
-                    version = FaceStore.version(ctx),
-                )
+                if (store.getLong("assistantLook", 0) == 0L) {
+                    com.galvas.hub.ui.face.FlameCharacter(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        mode = mode,
+                        sad = sad,
+                        level = if (mode == FaceMode.LISTENING) voice.level else 0f,
+                        wordTick = voice.wordTick,
+                    )
+                } else {
+                    CollageFace(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        mode = mode,
+                        level = if (mode == FaceMode.LISTENING) voice.level else 0f,
+                        wordTick = voice.wordTick,
+                        accent = FaceStore.accent(ctx),
+                        version = FaceStore.version(ctx),
+                    )
+                }
                 Text(
                     when {
                         voice.listening && voice.partial.isNotBlank() -> voice.partial

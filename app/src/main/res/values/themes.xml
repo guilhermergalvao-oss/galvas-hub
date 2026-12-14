@@ -12,4 +12,5 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
     <color name="hub_bg">#0B0B0C</color>
+    <color name="logo_red">#7F080A</color>
 </resources>
