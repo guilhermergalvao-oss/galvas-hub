@@ -29,6 +29,8 @@ if errorlevel 1 (
   pause & exit /b 1
 )
 "%ADB%" shell monkey -p com.galvas.hub -c android.intent.category.LAUNCHER 1 >nul 2>&1
+rem garante que o ajudante do notebook esta instalado e rodando (abre o Hub sozinho quando o celular conecta)
+call "%~dp0Instalar.bat" silencioso
 echo.
 echo  [OK] Pronto! O Galvas Hub foi atualizado e aberto no celular.
 timeout /t 6 >nul

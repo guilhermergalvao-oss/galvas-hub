@@ -55,8 +55,19 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Relógio igual ao da tela de bloqueio do celular: hora em cima, minutos embaixo, serifado grosso em lilás
-        item { LockClock(now, vm.weather.value) }
+        // Cabeçalho: data + relógio (números no estilo do relógio da tela de bloqueio)
+        item {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Label(now.format(DateTimeFormatter.ofPattern("EEE d MMM", PT)).replace(".", ""))
+                    LockClock(now)
+                }
+                Text(
+                    "Olá,\n$OWNER", color = Hub.Muted, fontSize = 16.sp, lineHeight = 20.sp,
+                    modifier = Modifier.padding(bottom = 22.dp),
+                )
+            }
+        }
 
         // Versão nova? aparece logo no topo
         if (com.galvas.hub.system.Updater.available != null) item { UpdateCard() }
@@ -385,31 +396,16 @@ private fun Stat(n: String, label: String) {
 }
 
 
-private val ClockLilac = Color(0xFFC7A9F7)
-
 @Composable
-private fun LockClock(now: LocalDateTime, w: com.galvas.hub.system.Weather?) {
+private fun LockClock(now: LocalDateTime) {
+    // Só o desenho dos números do relógio da tela de bloqueio: hora em cima, minutos embaixo, serifado grosso
     val serif = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.galvas.hub.R.font.abril_fatface)) }
-    val big = TextStyleClock(serif)
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val big = androidx.compose.ui.text.TextStyle(
+        color = Hub.Text, fontFamily = serif, fontSize = 104.sp, lineHeight = 98.sp,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+    )
+    Column {
         Text(now.format(DateTimeFormatter.ofPattern("HH")), style = big)
-        Text(now.format(DateTimeFormatter.ofPattern("mm")), style = big, modifier = Modifier.offset(y = (-14).dp))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(y = (-6).dp)) {
-            Text(
-                now.format(DateTimeFormatter.ofPattern("EEE, d 'de' MMM", PT)),
-                color = ClockLilac, fontSize = 22.sp,
-            )
-            if (w != null) {
-                Spacer(Modifier.width(14.dp))
-                Icon(weatherIcon(w.code), null, tint = ClockLilac, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("${w.temp}°", color = ClockLilac, fontSize = 22.sp)
-            }
-        }
+        Text(now.format(DateTimeFormatter.ofPattern("mm")), style = big, modifier = Modifier.offset(y = (-12).dp))
     }
 }
-
-private fun TextStyleClock(f: androidx.compose.ui.text.font.FontFamily) = androidx.compose.ui.text.TextStyle(
-    color = ClockLilac, fontFamily = f, fontSize = 118.sp, lineHeight = 112.sp,
-    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-)

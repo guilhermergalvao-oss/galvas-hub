@@ -126,7 +126,7 @@ private val tabs = listOf(
     Icons.Rounded.GridView to "Mais",
 )
 private fun accentFor(tab: Int) = when (tab) {
-    Tabs.HOME -> Hub.Purple; Tabs.MUSIC -> Hub.Green; Tabs.TASKS -> Hub.Blue; Tabs.HABITS -> Hub.Pink
+    Tabs.HOME -> Hub.Orange; Tabs.MUSIC -> Hub.Green; Tabs.TASKS -> Hub.Blue; Tabs.HABITS -> Hub.Pink
     Tabs.VOICE -> Hub.Purple; Tabs.MARKET -> Hub.Green; Tabs.VAULT -> Hub.Pink; Tabs.DIAG -> Hub.Yellow
     Tabs.GALLERY -> Hub.Yellow; Tabs.NAV -> Hub.Blue; Tabs.AUTO -> Hub.Orange; Tabs.PINTEREST -> Hub.Pink
     else -> Hub.Purple
