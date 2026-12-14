@@ -1,5 +1,7 @@
 package com.galvas.hub.ui.screens
 
+import kotlinx.coroutines.launch
+
 import android.app.TimePickerDialog
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -129,6 +131,13 @@ fun WeatherCard(vm: HubViewModel) {
 @Composable
 fun AgendaCard(vm: HubViewModel, askPermission: () -> Unit) {
     val ctx = LocalContext.current
+    var toDelete by remember { mutableStateOf<CalEvent?>(null) }
+    val writePerm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok ->
+        val e = toDelete
+        if (ok && e != null) { Agenda.delete(ctx, e); toDelete = null; vm.refreshAgenda() }
+    }
     GlassCard(radius = 32.dp, glow = Hub.Blue) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.CalendarMonth, null, tint = Hub.Blue, modifier = Modifier.size(20.dp))
@@ -149,7 +158,23 @@ fun AgendaCard(vm: HubViewModel, askPermission: () -> Unit) {
             }
             vm.events.isEmpty() -> Text("Nada marcado nos próximos 7 dias.", color = Hub.Muted, fontSize = 14.sp)
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                vm.events.take(4).forEach { e -> EventRow(e) { Agenda.open(ctx, e) } }
+                vm.events.take(4).forEach { e ->
+                    EventRow(e, onDelete = { toDelete = e }) { Agenda.open(ctx, e) }
+                }
+                toDelete?.let { e ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A1418)).padding(12.dp)) {
+                        Text("Apagar \"${e.title}\" da agenda?", color = Hub.Text, fontSize = 14.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillButton("Cancelar", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) { toDelete = null }
+                            PillButton("Apagar", Hub.Pink, Color.White, Modifier.weight(1f)) {
+                                if (Agenda.canDelete(ctx)) {
+                                    Agenda.delete(ctx, e); toDelete = null; vm.refreshAgenda()
+                                } else writePerm.launch(android.Manifest.permission.WRITE_CALENDAR)
+                            }
+                        }
+                    }
+                }
                 if (vm.events.size > 4) {
                     Text("+ ${vm.events.size - 4} compromissos", color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
                 }
@@ -171,7 +196,7 @@ fun eventWhen(e: CalEvent): String {
 }
 
 @Composable
-private fun EventRow(e: CalEvent, onClick: () -> Unit) {
+private fun EventRow(e: CalEvent, onDelete: () -> Unit, onClick: () -> Unit) {
     val color = if (e.color != 0) Color(e.color) else Hub.Blue
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF18181A))
@@ -187,6 +212,10 @@ private fun EventRow(e: CalEvent, onClick: () -> Unit) {
                 color = Hub.Muted, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        Icon(
+            Icons.Rounded.DeleteOutline, "Apagar", tint = Hub.Faint,
+            modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onDelete).padding(6.dp),
+        )
     }
 }
 
@@ -534,6 +563,42 @@ fun NotebookCard() {
                 "No notebook, rode uma vez o Instalar.bat da pasta \"notebook\" do projeto. Depois é só conectar.",
                 color = Hub.Faint, fontSize = 12.sp, lineHeight = 16.sp,
             )
+            Spacer(Modifier.height(12.dp))
+            NotebookExtras()
         }
     }
+}
+
+/** Ligar o notebook pela rede e escolher o papel de parede da página do Hub no notebook. */
+@Composable
+private fun NotebookExtras() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val wake = com.galvas.hub.system.WakePc
+    var msg by remember { mutableStateOf<String?>(null) }
+    var hasWall by remember { mutableStateOf(wake.hasWallpaper(ctx)) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            hasWall = wake.setWallpaper(ctx, uri)
+            msg = if (hasWall) "Papel de parede trocado. Aparece no notebook em segundos." else "Não consegui usar essa imagem."
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton("Ligar notebook", Color.White, Color.Black, Modifier.weight(1f)) {
+            if (wake.macs(ctx).isEmpty()) { msg = "Conecte o notebook ao Hub uma vez (cabo ou Wi-Fi) para o celular aprender o endereço dele."; return@PillButton }
+            scope.launch {
+                msg = if (wake.wake(ctx)) "Sinal enviado para o ${wake.name(ctx)}. Se ele estiver em suspensão na mesma rede, liga em alguns segundos."
+                else "Não consegui enviar. O celular está no Wi-Fi de casa?"
+            }
+        }
+        PillButton(if (hasWall) "Trocar fundo" else "Fundo do notebook", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) {
+            pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+    if (hasWall) Text("Tirar papel de parede", color = Hub.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp).clickable {
+        scope.launch { wake.setWallpaper(ctx, null); hasWall = false }
+    })
+    msg?.let { Text(it, color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
 }

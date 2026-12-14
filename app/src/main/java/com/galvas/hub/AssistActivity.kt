@@ -43,9 +43,7 @@ import com.galvas.hub.data.Store
 import com.galvas.hub.system.AssistantNotify
 import com.galvas.hub.system.Launch
 import com.galvas.hub.system.ReplyMode
-import com.galvas.hub.ui.face.CollageFace
 import com.galvas.hub.ui.face.FaceMode
-import com.galvas.hub.ui.face.FaceStore
 import com.galvas.hub.ui.theme.Hub
 import com.galvas.hub.ui.theme.HubTheme
 import com.galvas.hub.ui.theme.OWNER
@@ -153,24 +151,13 @@ private fun AssistOverlay(vm: HubViewModel, close: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     SmallBtn(Icons.Rounded.Close) { close() }
                 }
-                if (store.getLong("assistantLook", 0) == 0L) {
-                    com.galvas.hub.ui.face.FlameCharacter(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        mode = mode,
-                        sad = sad,
-                        level = if (mode == FaceMode.LISTENING) voice.level else 0f,
-                        wordTick = voice.wordTick,
-                    )
-                } else {
-                    CollageFace(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        mode = mode,
-                        level = if (mode == FaceMode.LISTENING) voice.level else 0f,
-                        wordTick = voice.wordTick,
-                        accent = FaceStore.accent(ctx),
-                        version = FaceStore.version(ctx),
-                    )
-                }
+                com.galvas.hub.ui.face.FlameCharacter(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    mode = mode,
+                    sad = sad,
+                    level = if (mode == FaceMode.LISTENING) voice.level else 0f,
+                    wordTick = voice.wordTick,
+                )
                 Text(
                     when {
                         voice.listening && voice.partial.isNotBlank() -> voice.partial

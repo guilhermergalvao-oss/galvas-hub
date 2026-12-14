@@ -15,12 +15,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -106,14 +109,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Telas do app. As 6 primeiras ficam na barra de baixo; as outras abrem pela aba "Mais". */
+object Tabs {
+    const val HOME = 0; const val MUSIC = 1; const val TASKS = 2; const val HABITS = 3; const val VOICE = 4; const val MORE = 5
+    const val GALLERY = 10; const val NAV = 11; const val MARKET = 12; const val VAULT = 13; const val DIAG = 14
+    const val AUTO = 15; const val PINTEREST = 16
+    val bar = listOf(HOME, MUSIC, TASKS, HABITS, VOICE, MORE)
+}
+
 private val tabs = listOf(
     Icons.Rounded.Home to "Início",
     Icons.Rounded.MusicNote to "Música",
     Icons.Rounded.Checklist to "Tarefas",
     Icons.Rounded.LocalFireDepartment to "Hábitos",
     Icons.Rounded.GraphicEq to "Assistente",
+    Icons.Rounded.GridView to "Mais",
 )
-private val accents = listOf(Hub.Orange, Hub.Green, Hub.Blue, Hub.Pink, Hub.Purple, Hub.Yellow, Hub.Blue)
+private fun accentFor(tab: Int) = when (tab) {
+    Tabs.HOME -> Hub.Purple; Tabs.MUSIC -> Hub.Green; Tabs.TASKS -> Hub.Blue; Tabs.HABITS -> Hub.Pink
+    Tabs.VOICE -> Hub.Purple; Tabs.MARKET -> Hub.Green; Tabs.VAULT -> Hub.Pink; Tabs.DIAG -> Hub.Yellow
+    Tabs.GALLERY -> Hub.Yellow; Tabs.NAV -> Hub.Blue; Tabs.AUTO -> Hub.Orange; Tabs.PINTEREST -> Hub.Pink
+    else -> Hub.Purple
+}
+/** Ordem para saber se a transição vai para a direita ou para a esquerda. */
+private fun order(tab: Int) = Tabs.bar.indexOf(tab).takeIf { it >= 0 } ?: (6 + tab)
 
 @Composable
 fun HubApp(vm: HubViewModel) {
@@ -145,11 +164,19 @@ fun HubApp(vm: HubViewModel) {
     val battery = rememberBattery()
     val media = rememberMedia()
 
-    HubBackground(accents[tab]) {
+    // voltar do celular: das telas extras volta para "Mais", das abas volta para o Início
+    androidx.activity.compose.BackHandler(enabled = tab != Tabs.HOME) {
+        tab = if (tab >= 10) Tabs.MORE else Tabs.HOME
+    }
+
+    HubBackground(accentFor(tab)) {
         AnimatedContent(
             targetState = tab,
             transitionSpec = {
-                (fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(180))
+                // desliza para o lado da aba escolhida, com um leve fade
+                val dir = if (order(targetState) > order(initialState)) 1 else -1
+                (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 3 } + fadeIn(tween(260))) togetherWith
+                    (slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { -dir * it / 3 } + fadeOut(tween(200)))
             },
             label = "tabs",
             modifier = Modifier.fillMaxSize(),
@@ -159,13 +186,19 @@ fun HubApp(vm: HubViewModel) {
                 1 -> MusicScreen(media)
                 2 -> TasksScreen(vm)
                 3 -> HabitsScreen(vm)
-                5 -> GalleryScreen { tab = 0 }
-                6 -> NavScreen(vm) { tab = 0 }
+                Tabs.MORE -> MoreScreen { tab = it }
+                Tabs.GALLERY -> GalleryScreen { tab = Tabs.MORE }
+                Tabs.NAV -> NavScreen(vm) { tab = Tabs.MORE }
+                Tabs.MARKET -> MarketScreen { tab = Tabs.MORE }
+                Tabs.VAULT -> VaultScreen { tab = Tabs.MORE }
+                Tabs.DIAG -> DiagnosticScreen { tab = Tabs.MORE }
+                Tabs.AUTO -> AutoClickScreen { tab = Tabs.MORE }
+                Tabs.PINTEREST -> PinterestScreen { tab = Tabs.MORE }
                 else -> AssistantScreen(vm)
             }
         }
         Box(Modifier.align(Alignment.BottomCenter)) {
-            EdgeNav(tabs, tab, { tab = it })
+            EdgeNav(tabs, Tabs.bar.indexOf(tab), { tab = Tabs.bar[it] })
         }
 
         // Efeito quando o notebook abre o Hub

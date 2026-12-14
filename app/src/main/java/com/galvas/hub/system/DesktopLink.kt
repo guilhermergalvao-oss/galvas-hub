@@ -214,6 +214,18 @@ class DesktopService : Service() {
                 return send(sock, 200, "text/html; charset=utf-8", html)
             }
             req.path == "/api/ping" -> return json(sock, JSONObject().put("hub", true).put("owner", OWNER).put("needPin", !loopback))
+            // o ajudante do Windows avisa o endereço físico (MAC) do notebook, para o botão "Ligar notebook"
+            req.path == "/api/pc" -> {
+                val b = runCatching { JSONObject(req.body.ifBlank { "{}" }) }.getOrDefault(JSONObject())
+                val macs = b.optString("macs").split(',').map { it.trim().uppercase().replace('-', ':') }
+                    .filter { Regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$").matches(it) }
+                if (macs.isNotEmpty()) {
+                    Store(this).putString("pcMacs", macs.joinToString(","))
+                    Store(this).putString("pcName", b.optString("name").take(40))
+                    Store(this).putString("pcIp", sock.inetAddress.hostAddress ?: "")
+                }
+                return json(sock, JSONObject().put("ok", macs.isNotEmpty()))
+            }
             !authed -> return json(sock, JSONObject().put("error", "pin"), 401)
         }
 
@@ -234,6 +246,10 @@ class DesktopService : Service() {
         val body = runCatching { JSONObject(req.body.ifBlank { "{}" }) }.getOrDefault(JSONObject())
         when (req.path) {
             "/api/state" -> json(sock, state(store, loopback))
+            "/api/wallpaper" -> {
+                val f = java.io.File(filesDir, "desktop_wall.jpg")
+                if (f.exists()) send(sock, 200, "image/jpeg", f.readBytes()) else send(sock, 404, "text/plain", ByteArray(0))
+            }
             "/api/art" -> artBytes?.let { send(sock, 200, "image/jpeg", it) } ?: send(sock, 404, "text/plain", ByteArray(0))
             "/api/task/add" -> { edit(store) { t, _, _ -> t.add(0, Task(System.currentTimeMillis(), body.optString("text").trim())) }; json(sock, JSONObject().put("ok", true)) }
             "/api/task/toggle" -> { edit(store) { t, _, _ -> val i = t.indexOfFirst { it.id == body.optLong("id") }; if (i >= 0) t[i] = t[i].copy(done = !t[i].done) }; json(sock, JSONObject().put("ok", true)) }
@@ -283,6 +299,7 @@ class DesktopService : Service() {
         val o = JSONObject()
         o.put("owner", OWNER).put("device", Build.MODEL).put("via", if (usb) "USB" else "Wi-Fi")
         o.put("version", Updater.currentName)
+        o.put("wall", if (java.io.File(filesDir, "desktop_wall.jpg").exists()) store.getLong("wallV", 1) else 0L)
 
         val b = readBattery(this)
         o.put("battery", JSONObject().put("level", b.level).put("temp", b.tempC.toDouble()).put("charging", b.charging))

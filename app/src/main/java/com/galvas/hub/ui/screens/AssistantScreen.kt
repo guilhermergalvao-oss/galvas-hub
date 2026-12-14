@@ -124,14 +124,11 @@ fun AssistantScreen(vm: HubViewModel) {
         voice.listening -> com.galvas.hub.ui.face.FaceMode.LISTENING
         else -> com.galvas.hub.ui.face.FaceMode.IDLE
     }
-    var look by remember { mutableStateOf(store.getLong("assistantLook", 0).toInt()) }
     // fica roxo/triste quando não entendeu ou deu erro
     val sad = !voice.listening && !voice.speaking && vm.chat.lastOrNull()?.let { m ->
         !m.fromMe && (m.text == CommandEngine.UNKNOWN || m.text.startsWith("Não entendi") || m.text.contains("erro", true) ||
             m.text.startsWith("Sem internet") || m.text.startsWith("Não consegui"))
     } == true
-    var faceVersion by remember { mutableStateOf(com.galvas.hub.ui.face.FaceStore.version(ctx)) }
-    var faceAccent by remember { mutableStateOf(com.galvas.hub.ui.face.FaceStore.accent(ctx)) }
     // o rosto encolhe quando você rola a conversa para baixo
     val scrolled = list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 60
     val faceH by androidx.compose.animation.core.animateDpAsState(if (scrolled) 140.dp else 270.dp, label = "faceH")
@@ -142,25 +139,14 @@ fun AssistantScreen(vm: HubViewModel) {
             Modifier.fillMaxWidth().height(faceH)
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { mic() },
         ) {
-            if (look == 0) {
-                // personagem de fogo (imagem 1): o fogo mexe quando ele fala
-                com.galvas.hub.ui.face.FlameCharacter(
-                    Modifier.fillMaxSize(),
-                    mode = faceMode,
-                    sad = sad,
-                    level = if (voice.listening) voice.level else 0f,
-                    wordTick = voice.wordTick,
-                )
-            } else {
-                com.galvas.hub.ui.face.CollageFace(
-                    Modifier.fillMaxSize(),
-                    mode = faceMode,
-                    level = if (voice.listening) voice.level else 0f,
-                    wordTick = voice.wordTick,
-                    accent = faceAccent,
-                    version = faceVersion,
-                )
-            }
+            // personagem de fogo (imagem 1): o fogo mexe quando ele fala
+            com.galvas.hub.ui.face.FlameCharacter(
+                Modifier.fillMaxSize(),
+                mode = faceMode,
+                sad = sad,
+                level = if (voice.listening) voice.level else 0f,
+                wordTick = voice.wordTick,
+            )
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -201,16 +187,7 @@ fun AssistantScreen(vm: HubViewModel) {
                 }
             }
             item { AiCard(store, aiOn) { aiOn = it } }
-            item {
-                FaceCard(
-                    look = look,
-                    onLook = { look = it; store.putLong("assistantLook", it.toLong()) },
-                    onChanged = {
-                        faceVersion = com.galvas.hub.ui.face.FaceStore.version(ctx)
-                        faceAccent = com.galvas.hub.ui.face.FaceStore.accent(ctx)
-                    },
-                )
-            }
+
             if (shotOn) item {
                 ShotChip { com.galvas.hub.system.ScreenTools.detach(ctx); shotOn = false }
             }
@@ -395,69 +372,5 @@ private fun ShotChip(onRemove: () -> Unit) {
             Icons.Rounded.Close, "Tirar print", tint = Hub.Muted,
             modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onRemove).padding(6.dp),
         )
-    }
-}
-
-
-/** Escolher a foto do rosto e a cor dos rabiscos. */
-@Composable
-private fun FaceCard(look: Int, onLook: (Int) -> Unit, onChanged: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var accentIdx by remember { mutableStateOf(com.galvas.hub.ui.face.FaceAccents.indexOf(com.galvas.hub.ui.face.FaceStore.accent(ctx))) }
-    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        busy = true; msg = "Montando a colagem…"
-        scope.launch {
-            val err = com.galvas.hub.ui.face.FaceStore.build(ctx, uri)
-            busy = false
-            msg = err ?: "Rosto pronto!"
-            onChanged()
-        }
-    }
-    GlassCard(radius = 26.dp, padding = 16.dp) {
-        Label("Visual do assistente", Hub.Text)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFF141416)).padding(4.dp)) {
-            listOf("Personagem de fogo", "Rosto colagem").forEachIndexed { i, l ->
-                Box(
-                    Modifier.weight(1f).clip(CircleShape).background(if (look == i) Color.White else Color.Transparent)
-                        .clickable { onLook(i) }.padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(l, color = if (look == i) Color.Black else Hub.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            }
-        }
-        if (look == 0) return@GlassCard
-        Spacer(Modifier.height(14.dp))
-        Label("Rosto do assistente", Hub.Text)
-        Spacer(Modifier.height(4.dp))
-        Text("Escolha uma foto de rosto (pode ser sua). O app recorta e monta a colagem sozinho, no próprio celular.",
-            color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PillButton(if (busy) "Montando…" else "Escolher foto", Color.White, Color.Black, Modifier.weight(1f)) {
-                if (!busy) pick.launch(androidx.activity.result.PickVisualMediaRequest(
-                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-            PillButton("Usar rabisco", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) {
-                com.galvas.hub.ui.face.FaceStore.clear(ctx); msg = null; onChanged()
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label("Rabiscos")
-            com.galvas.hub.ui.face.FaceAccents.forEachIndexed { i, c ->
-                Box(
-                    Modifier.size(if (i == accentIdx) 28.dp else 22.dp).clip(CircleShape).background(c)
-                        .border(2.dp, if (i == accentIdx) Color.White else Color.Transparent, CircleShape)
-                        .clickable { accentIdx = i; com.galvas.hub.ui.face.FaceStore.setAccent(ctx, i); onChanged() },
-                )
-            }
-        }
-        msg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Hub.Yellow, fontSize = 12.sp) }
     }
 }

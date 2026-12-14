@@ -86,15 +86,6 @@ Usa a mesma Acessibilidade da barra lateral + a IA ligada (para analisar).
 - Pelo Wi-Fi, a primeira vez pede o PIN que aparece no card "Notebook".
 - Dá pra marcar tarefas, hábitos, criar notas e controlar a música pelo notebook. Desconectou → os cards voltam para o celular.
 
-## Rosto do assistente (colagem animada)
-- Aba Assistente > card "Rosto do assistente" > "Escolher foto". O app acha o rosto, recorta o fundo e monta a colagem:
-  olhos e boca em pedaços deslocados com borda branca, sombra colorida e rabiscos (coroa, risquinhos, círculo rabiscado, pontinhos).
-- O rosto fica no topo da aba Assistente (encolhe quando você rola a conversa) e anima:
-  ouvindo → o círculo rabiscado cresce com a sua voz; pensando → os olhos olham em volta; falando → a boca mexe a cada palavra.
-- De qualquer lugar (widget, barra lateral, bloco rápido, atalho "Falar", botão de assistente) ele aparece por cima do app,
-  ocupando a parte de cima da tela. Toque fora para fechar.
-- Sem foto, aparece um rosto rabiscado. A cor dos rabiscos dá para trocar no mesmo card.
-
 ## Personagem, pet e logo
 - Assistente: personagem de fogo (amarelo = normal, roxo = quando não entende ou dá erro). Quando fala, o fogo balança e brilha a cada palavra.
   Dá para trocar para o "Rosto colagem" no card "Visual do assistente".
@@ -116,6 +107,24 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 - Depois da primeira instalação pelo Android Studio, as próximas versões chegam sozinhas:
   o GitHub monta o app a cada mudança e o card "Nova versão disponível" aparece na tela inicial → "Atualizar agora".
 - Na primeira atualização o Android pede para permitir "Instalar apps desconhecidos" do Galvas Hub (uma vez só).
+
+## Relógio da tela inicial
+- Igual ao da tela de bloqueio do seu celular: hora em cima, minutos embaixo, fonte serifada grossa (Abril Fatface) em lilás, com data e clima embaixo.
+
+## Aba "Mais"
+- **Bolsa e Bitcoin**: letreiros de LED com BTC, ETH, IBOV, dólar e ações da B3 (PETR4, VALE3…). Atualiza a cada minuto.
+  Dá para adicionar/tirar ativos e informar quanto você tem para ver o saldo. Cotações da CoinGecko e Yahoo Finance.
+- **Cofre**: metas em forma de cartões de carteira. Só registra o que você guardou (o dinheiro fica no seu banco); tem botão para abrir o app do banco.
+- **Diagnóstico**: RAM, armazenamento, temperatura, economia de energia, apps mais usados e dicas do que está deixando o celular lento.
+- **Auto clique e macros**: mira arrastável que clica sozinha no intervalo escolhido; macros com passos (abrir app, esperar, tocar, arrastar, voltar…).
+  Usa o serviço de acessibilidade do Galvas Hub. Um botão "Parar" aparece no topo enquanto roda.
+- **Pinterest**: cole um token de acesso (developers.pinterest.com, permissões boards:read e pins:read) e veja suas pastas e pins.
+
+## Notebook: ligar pelo celular e papel de parede
+- Card **Notebook** > **Ligar notebook**: manda o "pacote mágico" pela rede de casa. Funciona com o notebook em suspensão/hibernação
+  (desligado de vez só se a BIOS e a placa de rede permitirem). O celular aprende o endereço do notebook na primeira conexão.
+- **Fundo do notebook**: escolha uma foto no celular e ela vira o papel de parede da janela do Hub no notebook.
+- **Atualizar-Celular.bat** (pasta notebook): compila e instala a versão nova no celular pelo cabo, sem abrir o Android Studio.
 
 ## Onde mexer
 | O que | Arquivo |

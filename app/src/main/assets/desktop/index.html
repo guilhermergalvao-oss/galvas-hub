@@ -19,6 +19,9 @@
       radial-gradient(40% 40% at 95% 80%, rgba(123,92,255,.20), transparent 70%),
       radial-gradient(35% 35% at 60% 40%, rgba(46,230,107,.06), transparent 70%);
   }
+  #wall{position:fixed;inset:0;z-index:0;background:center/cover no-repeat;opacity:0;transition:opacity .8s}
+  #wall.on{opacity:1}
+  #wall::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.65))}
   body::after{ /* granulado */
     content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.07;mix-blend-mode:overlay;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -116,6 +119,7 @@
 </style>
 </head>
 <body>
+<div id="wall"></div>
 
 <div id="phone"><div class="notch"></div><div class="logo"></div><div class="msg" id="phoneMsg">Migrando do celular…</div></div>
 <canvas id="fx"></canvas>
@@ -252,7 +256,15 @@ function ring(p,color,icon,label){
     <span class="mono" style="font-size:16px">${label}</span></div>`;
 }
 
+let wallV = 0;
 function render(s){
+  // papel de parede escolhido no celular
+  if ((s.wall||0) !== wallV){
+    wallV = s.wall||0;
+    const w = $('wall');
+    if (wallV){ w.style.backgroundImage = `url("/api/wallpaper?v=${wallV}&pin=${encodeURIComponent(pin)}")`; w.classList.add('on'); }
+    else w.classList.remove('on');
+  }
   $('owner').textContent = s.owner;
   $('link').textContent = `${s.device} · ${s.via}`;
   // bateria

@@ -38,6 +38,7 @@ object Updater {
     var downloading by mutableStateOf(false)
     var progress by mutableFloatStateOf(0f)
     var message by mutableStateOf<String?>(null)
+    var notConfigured by mutableStateOf(false)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val currentCode get() = BuildConfig.VERSION_CODE
@@ -49,6 +50,7 @@ object Updater {
         checking = true
         if (manual) message = null
         scope.launch {
+            var status = 0 // 0 = sem internet, 404 = repositório ainda não existe
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     val con = (URL("https://api.github.com/repos/$OWNER/$REPO/releases/latest").openConnection() as HttpURLConnection).apply {
@@ -56,7 +58,8 @@ object Updater {
                         setRequestProperty("Accept", "application/vnd.github+json")
                         setRequestProperty("User-Agent", "GalvasHub")
                     }
-                    if (con.responseCode != 200) return@runCatching null
+                    status = con.responseCode
+                    if (status != 200) return@runCatching null
                     val j = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
                     con.disconnect()
                     val code = j.getString("tag_name").removePrefix("v").toIntOrNull() ?: return@runCatching null
@@ -68,8 +71,12 @@ object Updater {
             }
             checking = false
             available = r?.takeIf { it.code > currentCode }
+            notConfigured = status == 404
             if (manual) message = when {
-                r == null -> "Não consegui verificar agora (sem internet ou ainda não tem versão publicada)."
+                status == 404 -> "As atualizações automáticas ainda não foram ligadas: falta criar o repositório \"galvas-hub\" no GitHub. " +
+                    "No notebook, abra o Claude Code na pasta do projeto e peça: \"liga as atualizações automáticas\"."
+                r == null && status == 0 -> "Sem conexão com o GitHub agora. Tente de novo daqui a pouco."
+                r == null -> "O GitHub respondeu com erro ($status). Tente de novo mais tarde."
                 available == null -> "Você já está na versão mais nova."
                 else -> null
             }

@@ -83,6 +83,16 @@ object Agenda {
         return try { ctx.startActivity(i); true } catch (e: ActivityNotFoundException) { false }
     }
 
+    fun canDelete(ctx: Context) =
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    /** Apaga o compromisso do calendário (se for repetido, apaga a série inteira). */
+    fun delete(ctx: Context, e: CalEvent): Boolean = try {
+        ctx.contentResolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id), null, null) > 0
+    } catch (ex: Exception) {
+        false
+    }
+
     fun open(ctx: Context, e: CalEvent) {
         val i = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

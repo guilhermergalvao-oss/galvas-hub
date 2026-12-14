@@ -52,6 +52,15 @@ function Hub-Alive([string]$base) {
     } catch { return $false }
 }
 
+# Avisa o celular o endereço físico (MAC) deste notebook, para o botão "Ligar notebook" do app.
+function Report-Pc([string]$base) {
+    try {
+        $macs = (Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.MacAddress } | ForEach-Object { $_.MacAddress }) -join ','
+        $body = @{ macs = $macs; name = $env:COMPUTERNAME } | ConvertTo-Json -Compress
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Method Post -ContentType 'application/json' -Body $body "$base/api/pc" | Out-Null
+    } catch { }
+}
+
 $adb = Find-Adb
 $udp = New-Object System.Net.Sockets.UdpClient
 $udp.Client.SetSocketOption([System.Net.Sockets.SocketOptionLevel]::Socket, [System.Net.Sockets.SocketOptionName]::ReuseAddress, $true)
@@ -71,7 +80,7 @@ while ($true) {
             $usbOn = Hub-Alive "http://127.0.0.1:$Port"
         }
     }
-    if ($usbOn -and -not $usbWasOn) { Open-Hub "http://127.0.0.1:$Port" }
+    if ($usbOn -and -not $usbWasOn) { Open-Hub "http://127.0.0.1:$Port"; Report-Pc "http://127.0.0.1:$Port" }
     $usbWasOn = $usbOn
 
     # ---------- Wi-Fi ----------
@@ -84,6 +93,7 @@ while ($true) {
             $ip = $parts[1]; $p = $parts[2]
             $isNew = -not $wifiSeen.ContainsKey($ip) -or ((Get-Date) - $wifiSeen[$ip]).TotalSeconds -gt 20
             $wifiSeen[$ip] = Get-Date
+            if ($isNew) { Report-Pc "http://${ip}:$p" }
             if ($isNew -and -not $usbOn) { Open-Hub "http://${ip}:$p" }
         }
     } catch { }

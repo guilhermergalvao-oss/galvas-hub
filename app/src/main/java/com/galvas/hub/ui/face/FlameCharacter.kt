@@ -16,6 +16,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** O que o personagem está fazendo. */
+enum class FaceMode { IDLE, LISTENING, THINKING, SPEAKING }
+
 /**
  * Desenha a imagem exatamente como ela é, mas com o FOGO balançando:
  * a imagem é desenhada em fatias horizontais, e só a parte de cima (o fogo)

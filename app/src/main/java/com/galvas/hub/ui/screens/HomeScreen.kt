@@ -55,22 +55,8 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Cabeçalho: data + relógio
-        item {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Label(now.format(DateTimeFormatter.ofPattern("EEE d MMM", PT)).replace(".", ""))
-                    Text(
-                        now.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        color = Hub.Text, fontSize = 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp,
-                    )
-                }
-                Text(
-                    "Olá,\n$OWNER", color = Hub.Muted, fontSize = 16.sp, lineHeight = 20.sp,
-                    modifier = Modifier.padding(bottom = 14.dp),
-                )
-            }
-        }
+        // Relógio igual ao da tela de bloqueio do celular: hora em cima, minutos embaixo, serifado grosso em lilás
+        item { LockClock(now, vm.weather.value) }
 
         // Versão nova? aparece logo no topo
         if (com.galvas.hub.system.Updater.available != null) item { UpdateCard() }
@@ -79,13 +65,13 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         item { WeatherCard(vm) }
 
         // Navegação (sem Google Maps)
-        item { NavHomeCard(vm) { go(6) } }
+        item { NavHomeCard(vm) { go(com.galvas.hub.Tabs.NAV) } }
 
         // Linha 1: temperatura da bateria + anéis
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BatteryDial(battery, Modifier.weight(1f))
-                RingsCard(vm, battery, Modifier.weight(1f)) { go(2) }
+                RingsCard(vm, battery, Modifier.weight(1f))
             }
         }
 
@@ -97,7 +83,7 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         item { AlarmCard(vm) }
 
         // Galeria
-        item { GalleryCard { go(5) } }
+        item { GalleryCard { go(com.galvas.hub.Tabs.GALLERY) } }
 
         // Tocando agora
         item { MiniPlayer(media, now) { go(1) } }
@@ -191,11 +177,11 @@ private fun BatteryDial(b: BatteryInfo, modifier: Modifier) {
 
 // Três anéis: bateria, tarefas, hábitos de hoje
 @Composable
-private fun RingsCard(vm: HubViewModel, b: BatteryInfo, modifier: Modifier, onClick: () -> Unit) {
+private fun RingsCard(vm: HubViewModel, b: BatteryInfo, modifier: Modifier) {
     val tasksPct = if (vm.tasks.isEmpty()) 0f else vm.tasks.count { it.done } / vm.tasks.size.toFloat()
     val today = vm.today()
     val habitsPct = if (vm.habits.isEmpty()) 0f else vm.habits.count { it.doneOn(today) } / vm.habits.size.toFloat()
-    GlassCard(modifier.aspectRatio(1f), radius = 38.dp, padding = 14.dp, onClick = onClick) {
+    GlassCard(modifier.aspectRatio(1f), radius = 38.dp, padding = 14.dp) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             RingRow(Icons.Rounded.BatteryChargingFull, b.level / 100f, Hub.Orange, "${b.level}%")
             RingRow(Icons.Rounded.Checklist, tasksPct, Hub.Green, "${(tasksPct * 100).toInt()}%")
@@ -397,3 +383,33 @@ private fun Stat(n: String, label: String) {
         Text(label, color = Hub.Muted, fontSize = 12.sp, lineHeight = 13.sp)
     }
 }
+
+
+private val ClockLilac = Color(0xFFC7A9F7)
+
+@Composable
+private fun LockClock(now: LocalDateTime, w: com.galvas.hub.system.Weather?) {
+    val serif = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.galvas.hub.R.font.abril_fatface)) }
+    val big = TextStyleClock(serif)
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(now.format(DateTimeFormatter.ofPattern("HH")), style = big)
+        Text(now.format(DateTimeFormatter.ofPattern("mm")), style = big, modifier = Modifier.offset(y = (-14).dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(y = (-6).dp)) {
+            Text(
+                now.format(DateTimeFormatter.ofPattern("EEE, d 'de' MMM", PT)),
+                color = ClockLilac, fontSize = 22.sp,
+            )
+            if (w != null) {
+                Spacer(Modifier.width(14.dp))
+                Icon(weatherIcon(w.code), null, tint = ClockLilac, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("${w.temp}°", color = ClockLilac, fontSize = 22.sp)
+            }
+        }
+    }
+}
+
+private fun TextStyleClock(f: androidx.compose.ui.text.font.FontFamily) = androidx.compose.ui.text.TextStyle(
+    color = ClockLilac, fontFamily = f, fontSize = 118.sp, lineHeight = 112.sp,
+    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+)

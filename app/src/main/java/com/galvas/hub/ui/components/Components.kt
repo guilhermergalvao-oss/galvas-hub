@@ -247,27 +247,36 @@ fun EdgeNav(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // barra compacta: a bolinha branca desliza até a aba escolhida
+    val item = 42.dp
+    val gap = 6.dp
+    val x by androidx.compose.animation.core.animateDpAsState(
+        (item + gap) * selected.coerceAtLeast(0), spring(dampingRatio = 0.75f, stiffness = 500f), label = "navx",
+    )
     Box(
         modifier
-            .clip(EdgeTabShape())
+            .clip(EdgeTabShape(flare = 18.dp, radius = 24.dp))
             .background(Color.Black)
             .navigationBarsPadding()
-            .padding(start = 34.dp, end = 34.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 26.dp, end = 26.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (selected >= 0) {
+            Box(Modifier.offset(x = x).size(item).clip(CircleShape).background(Color.White))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEachIndexed { i, (icon, label) ->
                 val on = i == selected
-                val bg by animateColorAsState(if (on) Color.White else Color(0xFF1E1E20), tween(250), label = "nav")
-                val fg by animateColorAsState(if (on) Color.Black else Hub.Muted, tween(250), label = "navfg")
+                val fg by animateColorAsState(if (on) Color.Black else Hub.Muted, tween(220), label = "navfg")
+                val bg by animateColorAsState(if (on) Color.Transparent else Color(0xFF1A1A1C), tween(220), label = "navbg")
                 Box(
                     Modifier
-                        .size(50.dp)
+                        .size(item)
                         .clip(CircleShape)
                         .background(bg)
                         .clickable { onSelect(i) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
+                    Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
                 }
             }
         }

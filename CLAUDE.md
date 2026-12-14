@@ -52,10 +52,22 @@ A conta do GitHub dele é **guilhermergalvao-oss**. O app procura versões em `g
 - No celular, na tela inicial do app, ligar o card **"Notebook"**. Com o cabo ligado, a janela do Hub deve abrir sozinha no notebook com a animação.
   Teste também pelo Wi-Fi (mesma rede): a página pede o PIN que aparece no card.
 
+- **Ligar o notebook pelo celular (Wake-on-LAN)** — configure, explicando ao usuário o que está fazendo:
+  1. PowerShell como administrador: `powercfg /h on` e desligar a "Inicialização rápida"
+     (`reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f`).
+  2. Em cada placa de rede física (`Get-NetAdapter -Physical`): ativar "Wake on Magic Packet"
+     (`Set-NetAdapterPowerManagement -Name <nome> -WakeOnMagicPacket Enabled`) e, no Gerenciador de Dispositivos,
+     marcar "Permitir que este dispositivo ative o computador" + "Somente pacote mágico" (`powercfg /deviceenablewake "<nome do dispositivo>"`).
+  3. Se o usuário quiser ligar com o notebook **desligado**, ele precisa ativar "Wake on LAN" na BIOS (explique como entrar na BIOS do modelo dele).
+     Pelo Wi-Fi, a maioria dos notebooks só acorda da **suspensão/hibernação**; desligado de vez, normalmente só pelo cabo de rede.
+  4. O ajudante já envia o MAC ao celular quando conecta. Teste: suspender o notebook e tocar em "Ligar notebook" no card Notebook.
+- Atualizar o app pelo cabo sem abrir o Android Studio: `notebook\Atualizar-Celular.bat` (compila e instala). Confira se funciona.
+
 ### 6. Permissões no celular (explique uma de cada vez, com calma)
 - Microfone, atividade física (passos), localização, calendário, fotos, notificações: aceitar quando o app pedir.
 - **Acessibilidade** → "Galvas Hub — Volume por app e barra lateral" (barra lateral, volume por app, prints).
   Se aparecer "configuração restrita": Configurações > Apps > Galvas Hub > ⋮ > "Permitir configurações restritas".
+- **Acesso ao uso** → Galvas Hub (para o Diagnóstico mostrar os apps mais usados).
 - **Acesso a notificações** → Galvas Hub (para ver a música tocando).
 - **Não perturbe** → Galvas Hub (para os modos Silencioso/Foco).
 - IA (opcional): chave grátis em https://aistudio.google.com/apikey, colada no card "IA" da aba Assistente.
@@ -70,7 +82,9 @@ Faça um resumo curto do que funcionou e do que ficou pendente, em português si
 - `ui/components/Components.kt` — componentes visuais (vidro, anéis, pastas, barra de navegação)
 - `system/` — serviços: bateria/música, acessibilidade (barra lateral, volume por app, prints), notebook, atualizador, navegação, clima, agenda
 - `voice/` — comandos de voz e IA (Gemini)
-- `ui/face/CollageFace.kt` — rosto em colagem do assistente (ML Kit acha o rosto e recorta o fundo) e `AssistActivity.kt` (assistente por cima de outros apps)
+- `ui/face/FlameCharacter.kt` — personagem de fogo da IA (o fogo mexe quando fala) e o pet da sequência; `AssistActivity.kt` (assistente por cima de outros apps)
+- `ui/screens/MarketScreen.kt`, `VaultScreen.kt`, `DiagnosticScreen.kt`, `AutoClickScreen.kt` (+ `system/AutoClick.kt`), `PinterestScreen.kt`, `MoreScreen.kt` — telas da aba Mais
+- `system/WakePc.kt` — ligar o notebook (Wake-on-LAN) e papel de parede do notebook
 - `app/src/main/assets/desktop/index.html` — página que abre no notebook
 - `notebook/` — ajudante do Windows
 - `LEIA-ME.md` — explicação de cada função para o usuário

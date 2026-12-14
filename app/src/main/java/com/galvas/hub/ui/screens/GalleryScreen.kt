@@ -339,6 +339,8 @@ private fun PhotoViewer(list: List<Photo>, start: Int, onClose: () -> Unit) {
 @Composable
 private fun PinterestCard() {
     val ctx = LocalContext.current
+    // já autorizado: os pins ficam em Mais > Pinterest
+    if (com.galvas.hub.data.Store(ctx).getString("pinToken", "").isNotBlank()) return
     fun open(url: String) {
         try {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
