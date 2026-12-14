@@ -43,7 +43,7 @@ private fun DrawScope.drawWithFlame(
         return
     }
     // fatias sem sobreposição (senão aparecem linhas no brilho)
-    val n = 56
+    val n = (h / 2.5f).toInt().coerceIn(56, 240) // fatias finas: as bordas do fogo ficam lisas, sem "degraus"
     fun weight(f: Float) = ((flameTop - f) / flameTop).coerceIn(0f, 1f)
     fun yDst(i: Int): Float { val f = i / n.toFloat(); return top + h * f - stretch * weight(f) * h * 0.05f }
     for (i in 0 until n) {

@@ -20,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
@@ -57,7 +59,14 @@ fun MusicScreen(media: MediaState) {
     if (np?.art != null) {
         // capa bem desfocada atrás de tudo, para ficar imersivo
         Image(np.art, null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.6f).blur(80.dp).graphicsLayer { alpha = 0.35f })
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.75f)
+                .graphicsLayer { alpha = 0.35f; compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // some aos poucos embaixo, sem linha marcando onde a imagem termina
+                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }
+                .blur(80.dp, BlurredEdgeTreatment.Unbounded))
     }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),

@@ -80,7 +80,8 @@ object Ai {
                 400, 401, 403 -> "A chave da IA parece inválida. Confira no card da IA."
                 404 -> "O modelo da IA não foi encontrado. Troque o nome do modelo no card da IA."
                 429 -> "Você chegou no limite grátis da IA por agora. Tente mais tarde."
-                -1 -> "Sem internet para falar com a IA."
+                -1 -> if (result.body == "sem internet") "Sem internet para falar com a IA."
+                      else "Não consegui falar com a IA (${result.body}). Tente de novo."
                 else -> "A IA deu erro (${result.code}). Tente de novo."
             }
         }
@@ -112,18 +113,27 @@ object Ai {
             404 -> "O modelo da IA não foi encontrado. Troque o nome do modelo no card da IA."
             413 -> "O print ficou grande demais para enviar."
             429 -> "Você chegou no limite grátis da IA por agora. Tente mais tarde."
-            -1 -> "Sem internet para analisar a tela."
+            -1 -> if (result.body == "sem internet") "Sem internet para analisar a tela."
+                  else "Não consegui falar com a IA (${result.body}). Tente de novo."
             else -> "A IA deu erro (${result.code}). Tente de novo."
         }
     }
 
     private data class Res(val code: Int, val body: String)
 
-    private fun call(model: String, key: String, body: String): Res = try {
+    /** Chama a IA; se a conexão falhar, tenta mais uma vez antes de desistir. */
+    private fun call(model: String, key: String, body: String): Res {
+        val first = callOnce(model, key, body)
+        if (first.code != -1) return first
+        Thread.sleep(800)
+        return callOnce(model, key, body)
+    }
+
+    private fun callOnce(model: String, key: String, body: String): Res = try {
         val con = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 10_000
-            readTimeout = 30_000
+            connectTimeout = 15_000
+            readTimeout = 90_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("x-goog-api-key", key)
@@ -134,7 +144,13 @@ object Ai {
         con.disconnect()
         Res(code, text)
     } catch (e: Exception) {
-        Res(-1, "")
+        // guarda o motivo para a mensagem de erro ficar clara
+        Res(-1, when (e) {
+            is java.net.SocketTimeoutException -> "demorou demais"
+            is java.net.UnknownHostException -> "sem internet"
+            is javax.net.ssl.SSLException -> "conexão segura falhou"
+            else -> e.javaClass.simpleName
+        })
     }
 
     private fun parse(json: String): String? = try {

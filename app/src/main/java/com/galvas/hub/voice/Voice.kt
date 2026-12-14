@@ -59,18 +59,25 @@ class VoiceController(private val ctx: Context) : RecognitionListener, TextToSpe
         })
     }
 
+    private var useOnDevice = false
+    private var netRetries = 0
+
     fun start() {
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
             onFail("O reconhecimento de voz não está disponível neste celular. Instale/atualize o app Google.")
             return
         }
         if (recognizer == null) {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(ctx).also { it.setRecognitionListener(this) }
+            // depois de um erro de rede, usa o reconhecimento que roda no próprio celular (sem internet)
+            recognizer = (if (useOnDevice && android.os.Build.VERSION.SDK_INT >= 33 &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+            else SpeechRecognizer.createSpeechRecognizer(ctx)).also { it.setRecognitionListener(this) }
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDevice)
         tts.stop()
         partial = ""
         listening = true
@@ -94,6 +101,7 @@ class VoiceController(private val ctx: Context) : RecognitionListener, TextToSpe
     }
 
     override fun onResults(results: Bundle?) {
+        netRetries = 0
         listening = false
         level = 0f
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -114,10 +122,20 @@ class VoiceController(private val ctx: Context) : RecognitionListener, TextToSpe
         listening = false
         level = 0f
         partial = ""
+        // erro de rede no reconhecimento: tenta de novo sozinho usando o reconhecimento do próprio celular
+        if ((error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
+                error == SpeechRecognizer.ERROR_SERVER) && netRetries < 1) {
+            netRetries++
+            useOnDevice = true
+            recognizer?.destroy(); recognizer = null
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ start() }, 300)
+            return
+        }
         val msg = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Não entendi. Toque no microfone e tente de novo."
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Preciso da permissão do microfone."
-            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Sem internet para reconhecer a voz."
+            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
+                "O reconhecimento de voz do celular não respondeu. Abra o app Google uma vez e confira se o pacote de português (Brasil) está baixado."
             else -> "Erro no microfone ($error). Tente de novo."
         }
         onFail(msg)
