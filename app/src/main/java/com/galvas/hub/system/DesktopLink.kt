@@ -224,7 +224,10 @@ class DesktopService : Service() {
                     Store(this).putString("pcName", b.optString("name").take(40))
                     Store(this).putString("pcIp", sock.inetAddress.hostAddress ?: "")
                 }
-                return json(sock, JSONObject().put("ok", macs.isNotEmpty()))
+                val r = JSONObject().put("ok", macs.isNotEmpty())
+                // pelo cabo (confiável) o ajudante recebe o PIN, para depois funcionar também pelo Wi-Fi
+                if (loopback) r.put("pin", DesktopLink.pin(this))
+                return json(sock, r)
             }
             !authed -> return json(sock, JSONObject().put("error", "pin"), 401)
         }

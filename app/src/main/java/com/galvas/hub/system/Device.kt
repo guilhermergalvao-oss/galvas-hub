@@ -1,5 +1,7 @@
 package com.galvas.hub.system
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -77,7 +79,38 @@ data class NowPlaying(
     val durationMs: Long,
     val positionMs: Long,
     val playing: Boolean,
+    /** Cores tiradas da capa: [0] = cor forte (destaque), [1] = cor escura (fundo). */
+    val palette: List<androidx.compose.ui.graphics.Color>? = null,
 )
+
+/** Tira da capa uma cor viva (destaque) e uma escura (fundo), para pintar a aba de música. */
+fun coverPalette(b: android.graphics.Bitmap): List<androidx.compose.ui.graphics.Color> {
+    val small = android.graphics.Bitmap.createScaledBitmap(b.copy(android.graphics.Bitmap.Config.ARGB_8888, false), 48, 48, true)
+    val buckets = HashMap<Int, FloatArray>() // tom (36 faixas) -> [peso, somaS, somaV]
+    val hsv = FloatArray(3)
+    var avgR = 0L; var avgG = 0L; var avgB = 0L
+    for (y in 0 until 48) for (x in 0 until 48) {
+        val c = small.getPixel(x, y)
+        avgR += android.graphics.Color.red(c); avgG += android.graphics.Color.green(c); avgB += android.graphics.Color.blue(c)
+        android.graphics.Color.colorToHSV(c, hsv)
+        if (hsv[1] < 0.2f || hsv[2] < 0.15f) continue // cinzas e pretos não contam
+        val k = (hsv[0] / 10f).toInt()
+        val e = buckets.getOrPut(k) { FloatArray(3) }
+        val w = hsv[1] * hsv[2]
+        e[0] += w; e[1] += hsv[1] * w; e[2] += hsv[2] * w
+    }
+    val best = buckets.maxByOrNull { it.value[0] }
+    val strong = if (best != null) {
+        val (w, ss, vv) = best.value.let { Triple(it[0], it[1], it[2]) }
+        android.graphics.Color.HSVToColor(floatArrayOf(best.key * 10f + 5f, (ss / w).coerceIn(0.45f, 0.95f), (vv / w).coerceIn(0.7f, 1f)))
+    } else {
+        val n = 48 * 48
+        android.graphics.Color.rgb((avgR / n).toInt(), (avgG / n).toInt(), (avgB / n).toInt())
+    }
+    android.graphics.Color.colorToHSV(strong, hsv)
+    val dark = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.8f).coerceAtMost(0.8f), 0.22f))
+    return listOf(androidx.compose.ui.graphics.Color(strong), androidx.compose.ui.graphics.Color(dark))
+}
 
 class MediaState {
     var access by mutableStateOf(false)
@@ -142,6 +175,8 @@ fun rememberMedia(): MediaState {
         val am = ctx.getSystemService(AudioManager::class.java)!!
         var lastKey = ""
         var art: ImageBitmap? = null
+        var palette: List<androidx.compose.ui.graphics.Color>? = null
+        var artTries = 0
         while (true) {
             st.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             st.maxVolume = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -154,10 +189,29 @@ fun rememberMedia(): MediaState {
                 val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST)
                     ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
                 val key = title + artist
-                if (key != lastKey) {
-                    lastKey = key
-                    art = (m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                        ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART))?.asImageBitmap()
+                if (key != lastKey) { lastKey = key; art = null; palette = null; artTries = 0 }
+                // o Spotify às vezes manda a capa um pouco depois do nome: continua tentando até achar
+                if (art == null && artTries < 40) {
+                    artTries++
+                    val bmp = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                        ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                        ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                        ?: withContext(Dispatchers.IO) {
+                            val uri = m.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+                                ?: m.getString(MediaMetadata.METADATA_KEY_ART_URI)
+                                ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+                            uri?.let { u ->
+                                runCatching {
+                                    val input = if (u.startsWith("http")) java.net.URL(u).openStream()
+                                    else ctx.contentResolver.openInputStream(android.net.Uri.parse(u))
+                                    input?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                                }.getOrNull()
+                            }
+                        }
+                    if (bmp != null) {
+                        art = bmp.asImageBitmap()
+                        palette = withContext(Dispatchers.Default) { runCatching { coverPalette(bmp) }.getOrNull() }
+                    }
                 }
                 val playing = ps?.state == PlaybackState.STATE_PLAYING
                 var pos = ps?.position ?: 0L
@@ -166,7 +220,7 @@ fun rememberMedia(): MediaState {
                 }
                 val dur = m.getLong(MediaMetadata.METADATA_KEY_DURATION)
                 if (dur > 0) pos = pos.coerceAtMost(dur)
-                st.now = NowPlaying(title, artist, art, dur, pos.coerceAtLeast(0), playing)
+                st.now = NowPlaying(title, artist, art, dur, pos.coerceAtLeast(0), playing, palette)
             } else {
                 st.now = null
             }

@@ -582,7 +582,7 @@ private fun NotebookExtras() {
     ) { uri ->
         if (uri != null) scope.launch {
             hasWall = wake.setWallpaper(ctx, uri)
-            msg = if (hasWall) "Papel de parede trocado. Aparece no notebook em segundos." else "Não consegui usar essa imagem."
+            msg = if (hasWall) "Pronto! Em alguns segundos vira o papel de parede do notebook (com o notebook conectado ao Hub)." else "Não consegui usar essa imagem."
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

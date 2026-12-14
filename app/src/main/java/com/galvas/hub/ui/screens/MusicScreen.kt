@@ -1,6 +1,10 @@
 package com.galvas.hub.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -39,7 +43,22 @@ import kotlin.math.roundToInt
 fun MusicScreen(media: MediaState) {
     val ctx = LocalContext.current
     val np = media.now
+    // a aba inteira pega as cores da capa que está tocando
+    val accent by animateColorAsState(np?.palette?.get(0) ?: Hub.Green, tween(900), label = "accent")
+    val deep by animateColorAsState(np?.palette?.get(1) ?: Hub.Bg, tween(900), label = "deep")
 
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            drawRect(Brush.verticalGradient(0f to deep, 0.55f to lerp(deep, Hub.Bg, 0.55f), 1f to Hub.Bg))
+            val c = Offset(size.width * 0.5f, size.height * 0.22f)
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent), c, size.width), size.width, c)
+        },
+    ) {
+    if (np?.art != null) {
+        // capa bem desfocada atrás de tudo, para ficar imersivo
+        Image(np.art, null, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.6f).blur(80.dp).graphicsLayer { alpha = 0.35f })
+    }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
@@ -49,8 +68,8 @@ fun MusicScreen(media: MediaState) {
 
         if (!media.access) {
             item {
-                GlassCard(glow = Hub.Green) {
-                    Label("Permissão", Hub.Green)
+                GlassCard(glow = accent) {
+                    Label("Permissão", accent)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Para mostrar a música, capa e tempo, libere o Galvas Hub em \"Acesso a notificações\". " +
@@ -59,7 +78,7 @@ fun MusicScreen(media: MediaState) {
                     )
                     Spacer(Modifier.height(14.dp))
                     Box(
-                        Modifier.clip(CircleShape).background(Hub.Green).clickable { MediaHub.openAccessSettings(ctx) }
+                        Modifier.clip(CircleShape).background(accent).clickable { MediaHub.openAccessSettings(ctx) }
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                     ) { Text("Permitir acesso", color = Color.Black, fontWeight = FontWeight.SemiBold) }
                 }
@@ -82,10 +101,10 @@ fun MusicScreen(media: MediaState) {
                 } else {
                     Box(
                         Modifier.fillMaxSize().drawBehind {
-                            drawCircle(Brush.radialGradient(listOf(Hub.Green.copy(alpha = 0.35f), Color.Transparent)), size.width * 0.6f)
+                            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent)), size.width * 0.6f)
                         },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.MusicNote, null, tint = Hub.Green, modifier = Modifier.size(72.dp)) }
+                    ) { Icon(Icons.Rounded.MusicNote, null, tint = accent, modifier = Modifier.size(72.dp)) }
                 }
             }
         }
@@ -114,7 +133,7 @@ fun MusicScreen(media: MediaState) {
                     Modifier.fillMaxWidth().pointerInput(dur) {
                         detectTapGestures { o -> if (dur > 0) MediaHub.seek(ctx, (dur * (o.x / size.width)).toLong()) }
                     },
-                ) { ProgressLine(p, Hub.Green) }
+                ) { ProgressLine(p, accent) }
                 Row(Modifier.fillMaxWidth()) {
                     Text(fmtTime(np?.positionMs ?: 0), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
                     Spacer(Modifier.weight(1f))
@@ -146,10 +165,11 @@ fun MusicScreen(media: MediaState) {
         }
 
         // Volume em bolinhas
-        item { VolumeCard(media) }
+        item { VolumeCard(media, accent) }
 
         // Volume diferente para cada app
         item { AppVolumeCard() }
+    }
     }
 }
 
@@ -161,7 +181,7 @@ private fun CtrlIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc
 }
 
 @Composable
-private fun VolumeCard(media: MediaState) {
+private fun VolumeCard(media: MediaState, accent: Color) {
     val ctx = LocalContext.current
     val max = media.maxVolume.coerceAtLeast(1)
     var local by remember { mutableStateOf<Float?>(null) }
@@ -209,7 +229,7 @@ private fun VolumeCard(media: MediaState) {
                 val active = pos <= shown + 0.001f
                 Box(
                     Modifier.size(s.dp).clip(CircleShape).background(
-                        if (active) Brush.radialGradient(listOf(Hub.Green, Hub.Green.copy(alpha = 0.55f)))
+                        if (active) Brush.radialGradient(listOf(accent, accent.copy(alpha = 0.55f)))
                         else Brush.radialGradient(listOf(Color(0xFF3A3A3C), Color(0xFF1F1F21))),
                     ),
                 )

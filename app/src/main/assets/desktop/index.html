@@ -256,8 +256,10 @@ function ring(p,color,icon,label){
     <span class="mono" style="font-size:16px">${label}</span></div>`;
 }
 
-let wallV = 0;
+let wallV = 0, appV = null;
 function render(s){
+  // o app do celular foi atualizado: recarrega a página para pegar a versão nova
+  if (appV === null) appV = s.version; else if (s.version !== appV) { location.reload(); return; }
   // papel de parede escolhido no celular
   if ((s.wall||0) !== wallV){
     wallV = s.wall||0;

@@ -78,10 +78,17 @@ fun FlameCharacter(
     level: Float = 0f,
     wordTick: Int = 0,
 ) {
-    val happy = ImageBitmap.imageResource(R.drawable.ai_happy)
-    val sadImg = ImageBitmap.imageResource(R.drawable.ai_sad)
-    val img = if (sad) sadImg else happy
-    val glowColor = if (sad) Color(0xFF7B2CFF) else Color(0xFFFFC400)
+    // personagem da IA = desenho do pet (troca pedida). Triste/erro = fogo roxo.
+    val img = ImageBitmap.imageResource(R.drawable.pet_flame)
+    val purple = remember {
+        ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+            0.20f, 0.45f, 0.10f, 0f, 20f,
+            0.08f, 0.18f, 0.04f, 0f, 0f,
+            0.35f, 0.70f, 0.20f, 0f, 40f,
+            0f, 0f, 0f, 1f, 0f,
+        )))
+    }
+    val glowColor = if (sad) Color(0xFF7B2CFF) else Color(0xFFFF8A2A)
 
     val inf = rememberInfiniteTransition(label = "flame")
     val t by inf.animateFloat(0f, (2 * PI * 10).toFloat(), infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "t")
@@ -106,17 +113,21 @@ fun FlameCharacter(
     Canvas(modifier) {
         val s = min(size.width * 0.9f / img.width, size.height * 0.92f / img.height) * (0.85f + 0.15f * enter.value)
         val w = img.width * s
-        val h = img.height * s
-        val float = sin(t * 1.2f) * h * 0.015f
+        // falando: o corpo "respira" a cada palavra (estica pra cima e volta), como se estivesse falando
+        val talk = if (mode == FaceMode.SPEAKING) 0.035f * (0.5f + 0.5f * sin(t * 22f)) + 0.05f * pulse.value else 0f
+        val h = img.height * s * (1f + talk)
+        val baseH = img.height * s
+        val float = sin(t * 1.2f) * baseH * 0.015f
         val left = (size.width - w) / 2
-        val top = (size.height - h) / 2 + float
+        val top = (size.height - baseH) / 2 + float - (h - baseH)
 
         // brilho atrás (mais forte quando fala)
         val g = 0.18f + 0.22f * amp + 0.25f * pulse.value
         val c = Offset(size.width / 2, top + h * 0.5f)
         drawCircle(Brush.radialGradient(listOf(glowColor.copy(alpha = g), Color.Transparent), c, w * 0.85f), w * 0.85f, c)
 
-        drawWithFlame(img, left, top, w, h, t, amp + pulse.value * 0.6f, flameTop = 0.40f, stretch = amp * 0.6f + pulse.value * 0.5f)
+        drawWithFlame(img, left, top, w, h, t, amp + pulse.value * 0.8f, flameTop = 0.38f, stretch = amp * 0.7f + pulse.value * 0.6f,
+            filter = if (sad) purple else null)
     }
 }
 
@@ -127,7 +138,8 @@ fun FlameCharacter(
  */
 @Composable
 fun StreakPet(modifier: Modifier, streak: Int) {
-    val img = ImageBitmap.imageResource(R.drawable.pet_flame)
+    // sequência = desenho que era da IA (troca pedida): amarelo com sequência, roxo quando zerou
+    val img = ImageBitmap.imageResource(if (streak > 0) R.drawable.ai_happy else R.drawable.ai_sad)
     val inf = rememberInfiniteTransition(label = "pet")
     val t by inf.animateFloat(0f, (2 * PI * 10).toFloat(), infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "t")
     val level = when {
@@ -146,14 +158,13 @@ fun StreakPet(modifier: Modifier, streak: Int) {
         val left = (size.width - w) / 2
         val top = (size.height - h) / 2
         if (level > 0f) {
-            val c = Offset(left + w * 0.47f, top + h * 0.22f)
+            val c = Offset(left + w * 0.5f, top + h * 0.4f)
             val r = w * (0.35f + 0.25f * level) * (1f + 0.06f * sin(t * 3))
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A2A).copy(alpha = 0.25f + 0.35f * level), Color.Transparent), c, r), r, c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC400).copy(alpha = 0.25f + 0.35f * level), Color.Transparent), c, r), r, c)
         }
         drawWithFlame(
             img, left, top, w, h, t,
-            amp = 0.15f + level * 0.85f, flameTop = 0.38f, stretch = level * 0.4f,
-            alpha = if (level == 0f) 0.55f else 1f, filter = if (level == 0f) gray else null,
+            amp = 0.15f + level * 0.85f, flameTop = 0.40f, stretch = level * 0.4f,
         )
     }
 }

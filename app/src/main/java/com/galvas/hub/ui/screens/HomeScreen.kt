@@ -59,11 +59,16 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         item {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Label(now.format(DateTimeFormatter.ofPattern("EEE d MMM", PT)).replace(".", ""))
+                    Text(
+                        now.format(DateTimeFormatter.ofPattern("EEE d MMM", PT)).replace(".", "").uppercase(),
+                        color = Hub.Text.copy(alpha = 0.9f), fontSize = 14.sp, fontFamily = Mono, letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.height(10.dp))
                     LockClock(now)
                 }
                 Text(
-                    "Olá,\n$OWNER", color = Hub.Muted, fontSize = 16.sp, lineHeight = 20.sp,
+                    "Olá,\n$OWNER", color = Hub.Text.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 20.sp,
                     modifier = Modifier.padding(bottom = 22.dp),
                 )
             }
@@ -398,14 +403,26 @@ private fun Stat(n: String, label: String) {
 
 @Composable
 private fun LockClock(now: LocalDateTime) {
-    // Só o desenho dos números do relógio da tela de bloqueio: hora em cima, minutos embaixo, serifado grosso
-    val serif = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.galvas.hub.R.font.abril_fatface)) }
-    val big = androidx.compose.ui.text.TextStyle(
-        color = Hub.Text, fontFamily = serif, fontSize = 104.sp, lineHeight = 98.sp,
+    // Desenho dos números do relógio da tela de bloqueio: fonte serifada grossa (Gravitas One),
+    // hora em cima e minutos embaixo, bem juntinhos (o espaço é cortado na medida do número).
+    val serif = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.galvas.hub.R.font.gravitas_one)) }
+    val em = 112.dp                 // tamanho da fonte
+    val digitH = em * 0.73f         // altura real dos números nessa fonte
+    val topCut = em * 0.235f        // espaço vazio que a fonte põe em cima dos números
+    val style = androidx.compose.ui.text.TextStyle(
+        color = Hub.Text, fontFamily = serif,
+        fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { em.toSp() },
         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        letterSpacing = (-1).sp,
     )
-    Column {
-        Text(now.format(DateTimeFormatter.ofPattern("HH")), style = big)
-        Text(now.format(DateTimeFormatter.ofPattern("mm")), style = big, modifier = Modifier.offset(y = (-12).dp))
+    Column(verticalArrangement = Arrangement.spacedBy(em * 0.13f)) {
+        listOf("HH", "mm").forEach { p ->
+            Box(Modifier.height(digitH)) {
+                Text(
+                    now.format(DateTimeFormatter.ofPattern(p)), style = style, maxLines = 1, softWrap = false,
+                    modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset(y = -topCut),
+                )
+            }
+        }
     }
 }
