@@ -70,6 +70,7 @@ Faça um resumo curto do que funcionou e do que ficou pendente, em português si
 - `ui/components/Components.kt` — componentes visuais (vidro, anéis, pastas, barra de navegação)
 - `system/` — serviços: bateria/música, acessibilidade (barra lateral, volume por app, prints), notebook, atualizador, navegação, clima, agenda
 - `voice/` — comandos de voz e IA (Gemini)
+- `ui/face/CollageFace.kt` — rosto em colagem do assistente (ML Kit acha o rosto e recorta o fundo) e `AssistActivity.kt` (assistente por cima de outros apps)
 - `app/src/main/assets/desktop/index.html` — página que abre no notebook
 - `notebook/` — ajudante do Windows
 - `LEIA-ME.md` — explicação de cada função para o usuário

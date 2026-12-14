@@ -39,12 +39,24 @@ class VoiceController(private val ctx: Context) : RecognitionListener, TextToSpe
     var listening by mutableStateOf(false)
     var partial by mutableStateOf("")
     var level by mutableFloatStateOf(0f)
+    /** Falando (para a boca do rosto mexer). */
+    var speaking by mutableStateOf(false)
+    var wordTick by mutableStateOf(0)
+    var onSpeakDone: () -> Unit = {}
 
     private var recognizer: SpeechRecognizer? = null
     private val tts = TextToSpeech(ctx.applicationContext, this)
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) tts.language = PT
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { main.post { speaking = true; wordTick++ } }
+            override fun onDone(utteranceId: String?) { main.post { speaking = false; onSpeakDone() } }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { main.post { speaking = false } }
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) { main.post { wordTick++ } }
+        })
     }
 
     fun start() {

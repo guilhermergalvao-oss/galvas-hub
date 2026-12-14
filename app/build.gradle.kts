@@ -79,5 +79,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0") // carregar fotos da galeria
+    // Rosto do assistente: acha o rosto e recorta o fundo, tudo no próprio celular
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

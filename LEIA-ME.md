@@ -86,6 +86,15 @@ Usa a mesma Acessibilidade da barra lateral + a IA ligada (para analisar).
 - Pelo Wi-Fi, a primeira vez pede o PIN que aparece no card "Notebook".
 - Dá pra marcar tarefas, hábitos, criar notas e controlar a música pelo notebook. Desconectou → os cards voltam para o celular.
 
+## Rosto do assistente (colagem animada)
+- Aba Assistente > card "Rosto do assistente" > "Escolher foto". O app acha o rosto, recorta o fundo e monta a colagem:
+  olhos e boca em pedaços deslocados com borda branca, sombra colorida e rabiscos (coroa, risquinhos, círculo rabiscado, pontinhos).
+- O rosto fica no topo da aba Assistente (encolhe quando você rola a conversa) e anima:
+  ouvindo → o círculo rabiscado cresce com a sua voz; pensando → os olhos olham em volta; falando → a boca mexe a cada palavra.
+- De qualquer lugar (widget, barra lateral, bloco rápido, atalho "Falar", botão de assistente) ele aparece por cima do app,
+  ocupando a parte de cima da tela. Toque fora para fechar.
+- Sem foto, aparece um rosto rabiscado. A cor dos rabiscos dá para trocar no mesmo card.
+
 ## Respostas por notificação
 Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notificação) ou "Notificar" (sempre notificação).
 

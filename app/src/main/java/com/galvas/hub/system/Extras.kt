@@ -29,9 +29,9 @@ object Launch {
     const val EXTRA_LISTEN = "listen"
     const val EXTRA_TAB = "tab"
 
-    fun listen(ctx: Context) = Intent(ctx, MainActivity::class.java)
-        .putExtra(EXTRA_LISTEN, true)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    /** Abre o assistente com o rosto por cima do app atual, já ouvindo. */
+    fun listen(ctx: Context) = Intent(ctx, com.galvas.hub.AssistActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun tab(ctx: Context, tab: Int) = Intent(ctx, MainActivity::class.java)
         .putExtra(EXTRA_TAB, tab)

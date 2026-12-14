@@ -67,11 +67,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Permite escolher o app como "assistente" do celular -->
-            <intent-filter>
-                <action android:name="android.intent.action.ASSIST" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
             <!-- Atalho "Falar" ao segurar o ícone do app -->
             <meta-data
                 android:name="android.app.shortcuts"
@@ -88,6 +83,22 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Assistente com o rosto, por cima de qualquer app -->
+        <activity
+            android:name=".AssistActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.galvas.hub.assist"
+            android:theme="@style/Theme.GalvasHub.Assist"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Permite escolher o app como "assistente" do celular -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- Galvas Hub no notebook -->
         <service

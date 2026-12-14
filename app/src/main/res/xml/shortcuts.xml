@@ -8,7 +8,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.galvas.hub"
-            android:targetClass="com.galvas.hub.MainActivity">
+            android:targetClass="com.galvas.hub.AssistActivity">
             <extra android:name="listen" android:value="true" />
         </intent>
     </shortcut>

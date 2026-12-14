@@ -116,35 +116,61 @@ fun AssistantScreen(vm: HubViewModel) {
     val list = rememberLazyListState()
     LaunchedEffect(vm.chat.size) { if (vm.chat.isNotEmpty()) list.animateScrollToItem(vm.chat.size + 1) }
 
+    // estado do rosto
+    val thinking = vm.chat.lastOrNull()?.let { !it.fromMe && it.text == "…" } == true
+    val faceMode = when {
+        voice.speaking -> com.galvas.hub.ui.face.FaceMode.SPEAKING
+        thinking -> com.galvas.hub.ui.face.FaceMode.THINKING
+        voice.listening -> com.galvas.hub.ui.face.FaceMode.LISTENING
+        else -> com.galvas.hub.ui.face.FaceMode.IDLE
+    }
+    var faceVersion by remember { mutableStateOf(com.galvas.hub.ui.face.FaceStore.version(ctx)) }
+    var faceAccent by remember { mutableStateOf(com.galvas.hub.ui.face.FaceStore.accent(ctx)) }
+    // o rosto encolhe quando você rola a conversa para baixo
+    val scrolled = list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 60
+    val faceH by androidx.compose.animation.core.animateDpAsState(if (scrolled) 140.dp else 270.dp, label = "faceH")
+
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(bottom = 104.dp)) {
+        // ---------- rosto do assistente (fica sempre em cima) ----------
+        Box(
+            Modifier.fillMaxWidth().height(faceH)
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { mic() },
+        ) {
+            com.galvas.hub.ui.face.CollageFace(
+                Modifier.fillMaxSize(),
+                mode = faceMode,
+                level = if (voice.listening) voice.level else 0f,
+                wordTick = voice.wordTick,
+                accent = faceAccent,
+                version = faceVersion,
+            )
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                when {
+                    voice.listening && voice.partial.isNotBlank() -> voice.partial
+                    voice.listening -> "Ouvindo…"
+                    thinking -> "Pensando…"
+                    else -> "Olá, $OWNER"
+                },
+                color = Hub.Text, fontSize = if (scrolled) 18.sp else 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp,
+                maxLines = 2,
+            )
+            if (!scrolled) Text(
+                when (mode) {
+                    ReplyMode.NOTIFY -> "Respostas chegam por notificação"
+                    ReplyMode.AUTO -> "Toque no rosto e fale · no silencioso, respondo por notificação"
+                    else -> "Toque no rosto e fale"
+                },
+                color = Hub.Muted, fontSize = 13.sp,
+            )
+        }
         LazyColumn(
             state = list,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Orb(voice.level, voice.listening) { mic() }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        when {
-                            voice.listening && voice.partial.isNotBlank() -> voice.partial
-                            voice.listening -> "Ouvindo…"
-                            else -> "Olá, $OWNER"
-                        },
-                        color = Hub.Text, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp,
-                    )
-                    Text(
-                        when (mode) {
-                            ReplyMode.NOTIFY -> "Respostas chegam por notificação"
-                            ReplyMode.AUTO -> "No silencioso, respondo por notificação"
-                            else -> "Toque na esfera e fale"
-                        },
-                        color = Hub.Muted, fontSize = 14.sp,
-                    )
-                }
-            }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(engine.help.take(6)) { s ->
@@ -158,6 +184,14 @@ fun AssistantScreen(vm: HubViewModel) {
                 }
             }
             item { AiCard(store, aiOn) { aiOn = it } }
+            item {
+                FaceCard(
+                    onChanged = {
+                        faceVersion = com.galvas.hub.ui.face.FaceStore.version(ctx)
+                        faceAccent = com.galvas.hub.ui.face.FaceStore.accent(ctx)
+                    },
+                )
+            }
             if (shotOn) item {
                 ShotChip { com.galvas.hub.system.ScreenTools.detach(ctx); shotOn = false }
             }
@@ -342,5 +376,56 @@ private fun ShotChip(onRemove: () -> Unit) {
             Icons.Rounded.Close, "Tirar print", tint = Hub.Muted,
             modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onRemove).padding(6.dp),
         )
+    }
+}
+
+
+/** Escolher a foto do rosto e a cor dos rabiscos. */
+@Composable
+private fun FaceCard(onChanged: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var accentIdx by remember { mutableStateOf(com.galvas.hub.ui.face.FaceAccents.indexOf(com.galvas.hub.ui.face.FaceStore.accent(ctx))) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; msg = "Montando a colagem…"
+        scope.launch {
+            val err = com.galvas.hub.ui.face.FaceStore.build(ctx, uri)
+            busy = false
+            msg = err ?: "Rosto pronto!"
+            onChanged()
+        }
+    }
+    GlassCard(radius = 26.dp, padding = 16.dp) {
+        Label("Rosto do assistente", Hub.Text)
+        Spacer(Modifier.height(4.dp))
+        Text("Escolha uma foto de rosto (pode ser sua). O app recorta e monta a colagem sozinho, no próprio celular.",
+            color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PillButton(if (busy) "Montando…" else "Escolher foto", Color.White, Color.Black, Modifier.weight(1f)) {
+                if (!busy) pick.launch(androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            PillButton("Usar rabisco", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) {
+                com.galvas.hub.ui.face.FaceStore.clear(ctx); msg = null; onChanged()
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label("Rabiscos")
+            com.galvas.hub.ui.face.FaceAccents.forEachIndexed { i, c ->
+                Box(
+                    Modifier.size(if (i == accentIdx) 28.dp else 22.dp).clip(CircleShape).background(c)
+                        .border(2.dp, if (i == accentIdx) Color.White else Color.Transparent, CircleShape)
+                        .clickable { accentIdx = i; com.galvas.hub.ui.face.FaceStore.setAccent(ctx, i); onChanged() },
+                )
+            }
+        }
+        msg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Hub.Yellow, fontSize = 12.sp) }
     }
 }
