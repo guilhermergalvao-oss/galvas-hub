@@ -73,6 +73,9 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         // Versão nova? aparece logo no topo
         if (com.galvas.hub.system.Updater.available != null) item { UpdateCard() }
 
+        // Tédio: chama um bichinho do labirinto para passear na tela
+        item { TedioCard() }
+
         // Clima
         item { WeatherCard(vm) }
 

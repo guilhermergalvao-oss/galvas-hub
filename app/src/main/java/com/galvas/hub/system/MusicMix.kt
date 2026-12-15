@@ -125,7 +125,7 @@ object Music {
         val art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
         val key = "$title|$artist"
         val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
-        if (key != lastKey && playing) { lastKey = key; record(ctx, title, artist, c.packageName, art); Mix.onTrack(ctx, title) }
+        if (key != lastKey && playing) { lastKey = key; record(ctx, title, artist, c.packageName, art) }
         else if (art != null && !coverFile(ctx, idOf(title, artist)).exists() && history(ctx).any { it.id == idOf(title, artist) }) {
             record(ctx, title, artist, c.packageName, art) // a capa chegou depois do nome
         }
@@ -182,75 +182,3 @@ object Music {
     }
 }
 
-/**
- * O Mix: uma lista de músicas que toca uma atrás da outra.
- * Quando a música do Mix termina (o player passa para outra), o Mix manda tocar a próxima.
- */
-object Mix {
-    val active = mutableStateOf(false)
-    val index = mutableIntStateOf(0)
-    val tracks = mutableStateOf<List<Track>>(emptyList())
-    private var confirmed = false   // a música atual do Mix já começou a tocar
-    private var askedAt = 0L
-
-    fun load(ctx: Context) {
-        val s = Store(ctx)
-        val ids = JSONArray(s.getString("mixIds", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } }
-        val hist = Music.history(ctx).associateBy { it.id }
-        tracks.value = ids.mapNotNull { hist[it] }
-        index.intValue = s.getLong("mixIdx", 0).toInt().coerceIn(0, (tracks.value.size - 1).coerceAtLeast(0))
-        active.value = s.getBool("mixOn", false) && tracks.value.isNotEmpty()
-    }
-
-    private fun save(ctx: Context) {
-        val s = Store(ctx)
-        s.putString("mixIds", JSONArray(tracks.value.map { it.id }).toString())
-        s.putLong("mixIdx", index.intValue.toLong()); s.putBool("mixOn", active.value)
-    }
-
-    /** Mix automático: as que você mais ouve + as recentes + umas esquecidas, embaralhadas. */
-    fun auto(ctx: Context, size: Int = 20): List<Track> {
-        val h = Music.history(ctx)
-        if (h.isEmpty()) return emptyList()
-        val top = h.sortedByDescending { it.plays }.take(size / 2)
-        val recent = h.sortedByDescending { it.last }.take(size)
-        val old = h.sortedBy { it.last }.take(size / 3)
-        return (top + recent.shuffled().take(size / 3) + old.shuffled().take(size / 5)).distinctBy { it.id }.shuffled().take(size)
-    }
-
-    fun start(ctx: Context, list: List<Track>, from: Int = 0) {
-        if (list.isEmpty()) return
-        tracks.value = list; index.intValue = from.coerceIn(0, list.lastIndex); active.value = true
-        save(ctx); playCurrent(ctx)
-    }
-
-    fun stop(ctx: Context) { active.value = false; save(ctx) }
-
-    fun next(ctx: Context) {
-        if (!active.value) { MediaHub.next(ctx); return }
-        if (index.intValue >= tracks.value.lastIndex) { stop(ctx); MediaHub.pause(ctx); return }
-        index.intValue++; save(ctx); playCurrent(ctx)
-    }
-
-    fun previous(ctx: Context) {
-        if (!active.value) { MediaHub.previous(ctx); return }
-        index.intValue = (index.intValue - 1).coerceAtLeast(0); save(ctx); playCurrent(ctx)
-    }
-
-    private fun playCurrent(ctx: Context) {
-        val t = tracks.value.getOrNull(index.intValue) ?: return
-        confirmed = false; askedAt = System.currentTimeMillis()
-        Music.play(ctx, t)
-    }
-
-    /** O player trocou de música. */
-    fun onTrack(ctx: Context, title: String) {
-        if (!active.value) return
-        val cur = tracks.value.getOrNull(index.intValue) ?: return
-        if (norm(title) == norm(cur.title) || norm(title).contains(norm(cur.title))) { confirmed = true; return }
-        // ainda esperando o player trocar para a música que pedimos
-        if (!confirmed && System.currentTimeMillis() - askedAt < 12_000) return
-        // a música do Mix acabou e o player foi para outra: toca a próxima do Mix
-        if (confirmed) next(ctx)
-    }
-}

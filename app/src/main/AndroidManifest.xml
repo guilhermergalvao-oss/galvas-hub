@@ -35,6 +35,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lembrete de hábitos -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
@@ -75,13 +76,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- volta do login do Spotify -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="galvashub" android:host="spotify" />
             </intent-filter>
             <!-- Atalho "Falar" ao segurar o ícone do app -->
             <meta-data
@@ -136,6 +130,10 @@
         </receiver>
 
         <!-- Lembrete diário (e reagendar quando o celular liga) -->
+        <receiver
+            android:name=".system.ChallengeReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".system.RoutineReceiver"
             android:exported="false" />

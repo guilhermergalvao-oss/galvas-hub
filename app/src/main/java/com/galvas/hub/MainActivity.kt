@@ -55,8 +55,9 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         Reminders.schedule(this)
         com.galvas.hub.system.Backup.schedule(this)
+        com.galvas.hub.system.Challenges.schedule(this)
         if (com.galvas.hub.system.MediaHub.hasAccess(this)) {
-            com.galvas.hub.system.Mix.load(this); com.galvas.hub.system.Music.start(this)
+            com.galvas.hub.system.Music.start(this)
         }
         setContent {
             HubTheme {
@@ -79,17 +80,6 @@ class MainActivity : ComponentActivity() {
     /** Widget, atalho "Falar", bloco rápido ou botão de assistente abrem o app já ouvindo. */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
-        // voltou do login do Spotify: termina a conexão e abre o Mix
-        if (i.data?.scheme == "galvashub" && i.data?.host == "spotify") {
-            val uri = i.data!!
-            lifecycleScope.launch {
-                com.galvas.hub.system.Spotify.handleRedirect(this@MainActivity, uri)
-                com.galvas.hub.system.Spotify.refreshLiked(this@MainActivity)
-            }
-            vm.requestedTab.value = Tabs.MUSIC
-            vm.openMix.value = true
-            return
-        }
         val listen = i.getBooleanExtra(Launch.EXTRA_LISTEN, false) ||
             i.getStringExtra(Launch.EXTRA_LISTEN) == "true" ||
             i.action == Intent.ACTION_ASSIST
@@ -131,7 +121,7 @@ object Tabs {
     const val HOME = 0; const val MUSIC = 1; const val TASKS = 2; const val HABITS = 3; const val VOICE = 4; const val MORE = 5
     const val GALLERY = 10; const val NAV = 11; const val MARKET = 12; const val VAULT = 13; const val DIAG = 14
     const val AUTO = 15; const val PINTEREST = 16
-    const val FOCUS = 17; const val EXPENSES = 18; const val DOCS = 19; const val ROUTINE = 20; const val COLLAGE = 21
+    const val FOCUS = 17; const val EXPENSES = 18; const val DOCS = 19; const val ROUTINE = 20; const val COLLAGE = 21; const val CHALLENGES = 22
     val bar = listOf(HOME, MUSIC, TASKS, HABITS, VOICE, MORE)
 }
 
@@ -146,8 +136,8 @@ private val tabs = listOf(
 private fun accentFor(tab: Int) = when (tab) {
     Tabs.HOME -> Hub.Orange; Tabs.MUSIC -> Hub.Green; Tabs.TASKS -> Hub.Blue; Tabs.HABITS -> Hub.Pink
     Tabs.VOICE -> Hub.Purple; Tabs.MARKET -> Hub.Green; Tabs.VAULT -> Hub.Pink; Tabs.DIAG -> Hub.Yellow
-    Tabs.GALLERY -> Hub.Yellow; Tabs.NAV -> Hub.Blue; Tabs.AUTO -> Hub.Orange; Tabs.PINTEREST -> Hub.Pink
-    Tabs.FOCUS -> Hub.Purple; Tabs.EXPENSES -> Hub.Green; Tabs.DOCS -> Hub.Blue; Tabs.ROUTINE -> Hub.Yellow; Tabs.COLLAGE -> Hub.Pink
+    Tabs.GALLERY -> Hub.Yellow; Tabs.NAV -> Hub.Blue; Tabs.AUTO -> Hub.Orange
+    Tabs.FOCUS -> Hub.Purple; Tabs.EXPENSES -> Hub.Green; Tabs.DOCS -> Hub.Blue; Tabs.ROUTINE -> Hub.Yellow; Tabs.COLLAGE -> Hub.Pink; Tabs.CHALLENGES -> Hub.Orange
     else -> Hub.Purple
 }
 /** Ordem para saber se a transição vai para a direita ou para a esquerda. */
@@ -202,7 +192,7 @@ fun HubApp(vm: HubViewModel) {
         ) { t ->
             when (t) {
                 0 -> HomeScreen(vm, battery, media) { tab = it }
-                1 -> MusicScreen(media, vm.openMix)
+                1 -> MusicScreen(media)
                 2 -> TasksScreen(vm)
                 3 -> HabitsScreen(vm)
                 Tabs.MORE -> MoreScreen { tab = it }
@@ -212,12 +202,12 @@ fun HubApp(vm: HubViewModel) {
                 Tabs.VAULT -> VaultScreen { tab = Tabs.MORE }
                 Tabs.DIAG -> DiagnosticScreen { tab = Tabs.MORE }
                 Tabs.AUTO -> AutoClickScreen { tab = Tabs.MORE }
-                Tabs.PINTEREST -> PinterestScreen { tab = Tabs.MORE }
                         Tabs.FOCUS -> FocusScreen(vm) { tab = Tabs.MORE }
                         Tabs.EXPENSES -> ExpensesScreen(onVault = { tab = Tabs.VAULT }) { tab = Tabs.MORE }
                         Tabs.DOCS -> DocsScreen { tab = Tabs.MORE }
                         Tabs.ROUTINE -> RoutineScreen(vm) { tab = Tabs.MORE }
                         Tabs.COLLAGE -> CollageScreen { tab = Tabs.MORE }
+                        Tabs.CHALLENGES -> ChallengeScreen { tab = Tabs.MORE }
                 else -> AssistantScreen(vm)
             }
         }

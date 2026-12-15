@@ -178,7 +178,6 @@ fun GalleryScreen(onBack: () -> Unit) {
                 Box(Modifier.padding(vertical = 6.dp)) { UserFoldersRow(folders) { openFolder = it } }
             }
 
-            item(span = { GridItemSpan(maxLineSpan) }) { PinterestCard() }
 
             if (access && photos.isNotEmpty()) {
                 // Álbuns do celular
@@ -331,44 +330,6 @@ private fun PhotoViewer(list: List<Photo>, start: Int, onClose: () -> Unit) {
             color = Color.White.copy(alpha = 0.7f), fontFamily = Mono, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp),
         )
-    }
-}
-
-// ===================== Pinterest (pendente de autorização) =====================
-
-@Composable
-private fun PinterestCard() {
-    val ctx = LocalContext.current
-    // já autorizado: os pins ficam em Mais > Pinterest
-    if (com.galvas.hub.data.Store(ctx).getString("pinToken", "").isNotBlank()) return
-    fun open(url: String) {
-        try {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-        }
-    }
-    GlassCard(radius = 26.dp, glow = Color(0xFFE60023), padding = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE60023)))
-            Spacer(Modifier.width(8.dp))
-            Label("Pinterest · falta autorizar", Hub.Text)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Para ver seus Pins aqui, crie uma conta de desenvolvedor no Pinterest e autorize o app. Até lá, use o atalho.",
-            color = Hub.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton("Abrir Pinterest", Color(0xFFE60023), Color.White, Modifier.weight(1f)) {
-                val launch = ctx.packageManager.getLaunchIntentForPackage("com.pinterest")
-                if (launch != null) ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                else open("https://www.pinterest.com")
-            }
-            PillButton("Autorizar", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) {
-                open("https://developers.pinterest.com/apps/")
-            }
-        }
     }
 }
 

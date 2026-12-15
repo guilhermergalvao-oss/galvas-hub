@@ -37,9 +37,8 @@ import java.text.Normalizer
 
 /** Serviço vazio: só existe para o Android liberar a leitura do que está tocando. */
 class MediaListener : NotificationListenerService() {
-    // com o acesso ligado: acompanha as músicas (histórico com capas e o Mix)
+    // com o acesso ligado: acompanha as músicas (histórico com capas)
     override fun onListenerConnected() {
-        Mix.load(this)
         Music.start(this)
     }
 }

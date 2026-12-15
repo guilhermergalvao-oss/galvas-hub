@@ -190,6 +190,9 @@ class CommandEngine(private val ctx: Context, private val vm: HubViewModel) {
 
         fun has(vararg words: String) = words.any { t.contains(it) }
 
+        // ---- Tédio: chama um bichinho ----
+        if (has("tedio", "entediado", "chama um bicho", "chama um bichinho")) return com.galvas.hub.system.Pets.spawn(ctx)
+
         // ---- Gastos ----
         if (has("quanto gastei", "quanto eu gastei", "meus gastos", "total de gastos")) {
             val list = com.galvas.hub.system.Expenses.load(ctx)

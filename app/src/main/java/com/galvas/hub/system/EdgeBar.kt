@@ -318,6 +318,8 @@ private fun InfoPanel(ctx: Context, data: EdgeData, bg: Color, expanded: Mutable
             ctx.startActivity(Launch.listen(ctx))
         }
         EdgeButton(Icons.Rounded.PlayArrow, Hub.Green, Color.Black) { MediaHub.togglePlay(ctx) }
+        // Tédio: chama um bichinho do labirinto
+        EdgeButton(Icons.Rounded.SportsEsports, Hub.Purple, Color.White) { expanded.value = false; Pets.spawn(ctx) }
         // analisar a tela com a IA / só tirar print
         EdgeButton(Icons.Rounded.Visibility, Hub.Purple, Color.White) {
             expanded.value = false
@@ -550,8 +552,8 @@ private fun MusicArc(ctx: Context, bg: Color) {
             Modifier.padding(end = 14.dp, top = 4.dp).clip(CircleShape).background(bg).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(Icons.Rounded.SkipPrevious to { Mix.previous(ctx) }, Icons.Rounded.PlayArrow to { MediaHub.togglePlay(ctx) },
-                Icons.Rounded.SkipNext to { Mix.next(ctx) }).forEach { (ic, act) ->
+            listOf(Icons.Rounded.SkipPrevious to { MediaHub.previous(ctx) }, Icons.Rounded.PlayArrow to { MediaHub.togglePlay(ctx) },
+                Icons.Rounded.SkipNext to { MediaHub.next(ctx) }).forEach { (ic, act) ->
                 Box(Modifier.size(34.dp).clip(CircleShape).clickable { act() }, contentAlignment = Alignment.Center) {
                     Icon(ic, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }

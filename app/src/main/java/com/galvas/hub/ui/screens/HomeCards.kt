@@ -602,3 +602,38 @@ private fun NotebookExtras() {
     })
     msg?.let { Text(it, color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
 }
+
+
+/** Botão "Tédio": chama um bicho aleatório do jogo do labirinto, que fica andando por cima de qualquer app. */
+@Composable
+fun TedioCard() {
+    val ctx = LocalContext.current
+    var msg by remember { mutableStateOf<String?>(null) }
+    var count by remember { mutableIntStateOf(com.galvas.hub.system.Pets.count()) }
+    GlassCard(radius = 28.dp, padding = 16.dp, glow = Hub.Purple) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Hub.Purple.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.SportsEsports, null, tint = Hub.Purple)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Tédio", color = Hub.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(msg ?: "Um bicho do labirinto aparece e passeia na sua tela", color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(if (count == 0) "Tédio!" else "Mais um", Hub.Purple, Color.White, Modifier.weight(1f)) {
+                msg = com.galvas.hub.system.Pets.spawn(ctx); count = com.galvas.hub.system.Pets.count()
+            }
+            if (count > 0) PillButton("Mandar embora", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) {
+                com.galvas.hub.system.Pets.clear(); count = 0; msg = null
+            }
+        }
+        if (count > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text("Toque nele para brincar, toque duas vezes, arraste para carregar ou segure para ele ir embora.",
+                color = Hub.Faint, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+    }
+}

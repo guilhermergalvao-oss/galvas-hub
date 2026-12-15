@@ -126,13 +126,19 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 - **Fundo do notebook**: escolha uma foto no celular e ela vira o papel de parede da janela do Hub no notebook.
 - **Atualizar-Celular.bat** (pasta notebook): compila e instala a versão nova no celular pelo cabo, sem abrir o Android Studio.
 
-## Música: Mix e roda de capas
-- **Mix** (card no topo da aba Música): carrossel de capas de vidro com as músicas que você já ouviu. Toque na capa do meio para
-  pôr no mix (ganha um número), depois "Tocar". Ou "Mix automático" (as que você mais ouve + recentes + esquecidas, embaralhadas).
-  O mix toca uma atrás da outra pedindo ao Spotify; a barra de vidro embaixo controla.
+## Música: roda de capas
 - **Barra lateral > ícone de nota musical**: as capas num arco grande (estilo "People / Works"). Gire e toque na capa da frente
-  para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu.
-- Precisa do "Acesso a notificações" ligado (é assim que o app vê o que está tocando e guarda as capas).
+  para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu (precisa do "Acesso a notificações").
+
+## Tédio (tela inicial e barra lateral)
+- "Tédio!" chama um bicho aleatório do jogo do labirinto que passeia por cima de qualquer app (até 3 de uma vez).
+  Toque = reage (às vezes faz o poder especial), dois toques = fala, arrastar = carregar, segurar = vai embora.
+  Por voz: "to com tédio". Precisa do serviço de Acessibilidade ligado.
+
+## Desafios (aba Mais)
+- No fim de semana (ou todo dia, se marcar "férias"), quando você está em casa, chega um desafio rápido:
+  físico, alongamento, leitura, mente, saúde, organizar, criativo ou estudo. Você escolhe nível, quantas vezes por dia,
+  horário e tipos. "Feito ✓" conta no hábito "Desafios" (sequência). "Estou em casa agora" salva a casa.
 
 ## Quadro (aba Mais)
 - Escolha várias fotos e o tamanho (10×15 até 50×70 cm, A4, A3 ou qualquer medida). O app tira o fundo de cada foto

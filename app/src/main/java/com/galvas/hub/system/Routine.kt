@@ -109,7 +109,7 @@ object Focus {
         val habits = s.loadHabits().toMutableList()
         var i = habits.indexOfFirst { it.name.equals(HABIT_NAME, true) }
         if (i < 0) {
-            habits.add(Habit(System.currentTimeMillis(), HABIT_NAME, 0xFF7B61FF, emptySet(), "school", created = today))
+            habits.add(Habit(System.currentTimeMillis(), HABIT_NAME, 0xFF7B61FF, emptySet(), "📚", created = today))
             i = habits.lastIndex
         }
         val h = habits[i]

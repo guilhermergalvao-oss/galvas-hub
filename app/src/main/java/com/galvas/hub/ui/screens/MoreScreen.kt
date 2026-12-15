@@ -31,6 +31,7 @@ import com.galvas.hub.ui.theme.Hub
 private data class Tool(val tab: Int, val icon: ImageVector, val title: String, val sub: String, val color: Color)
 
 private val tools = listOf(
+    Tool(Tabs.CHALLENGES, Icons.Rounded.EmojiEvents, "Desafios", "Em casa? Um desafio rápido", Hub.Orange),
     Tool(Tabs.COLLAGE, Icons.Rounded.Collections, "Quadro", "Colagem sem fundo para imprimir", Hub.Pink),
     Tool(Tabs.FOCUS, Icons.Rounded.Timer, "Modo foco", "Estudar sem distração", Hub.Purple),
     Tool(Tabs.EXPENSES, Icons.Rounded.ReceiptLong, "Gastos", "Para onde vai o dinheiro", Hub.Green),
@@ -42,7 +43,6 @@ private val tools = listOf(
     Tool(Tabs.AUTO, Icons.Rounded.TouchApp, "Auto clique e macros", "Toques automáticos", Hub.Orange),
     Tool(Tabs.GALLERY, Icons.Rounded.PhotoLibrary, "Galeria e pastas", "Fotos e arquivos", Hub.Yellow),
     Tool(Tabs.NAV, Icons.Rounded.Navigation, "Navegação", "Rotas sem Google Maps", Hub.Blue),
-    Tool(Tabs.PINTEREST, Icons.Rounded.PushPin, "Pinterest", "Seus pins e pastas", Color(0xFFE60023)),
 )
 
 /** Aba "Mais": todas as outras funções do app. */
