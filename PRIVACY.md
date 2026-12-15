@@ -6,5 +6,3 @@ O Galvas Hub é um aplicativo pessoal, feito e usado só pelo próprio dono (Gui
 - **Onde ficam os dados:** tudo fica guardado apenas no celular do dono. O token de acesso fica só no aparelho e nunca é enviado para outro servidor.
 - **Terceiros:** nenhum dado é enviado a terceiros nem usado para anúncios.
 - **Apagar:** desligar a conta no app apaga o token na hora; o acesso também pode ser revogado a qualquer momento nas configurações do Pinterest.
-
-Contato: guilherme.r.galvao@aluno.senai.br
