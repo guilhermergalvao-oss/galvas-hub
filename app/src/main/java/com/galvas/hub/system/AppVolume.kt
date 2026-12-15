@@ -281,6 +281,7 @@ class AppVolumeService : AccessibilityService(), android.speech.tts.TextToSpeech
         val prev = current
         current = pkg
         AppVolume.lastApp = pkg
+        GameBreak.onApp(this, pkg)
         if (!store.getBool("avOn", true)) return
 
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)

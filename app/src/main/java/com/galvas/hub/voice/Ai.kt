@@ -165,6 +165,44 @@ object Ai {
             }
         }
 
+    /**
+     * Chamada genérica: [parts] = textos/imagens/PDFs. Devolve (texto, null) ou (null, aviso de erro).
+     * Com [json] = true a IA responde só JSON.
+     */
+    suspend fun generate(store: Store, sys: String, parts: JSONArray, maxTokens: Int = 1200, temp: Double = 0.4, json: Boolean = false): Pair<String?, String?> =
+        withContext(Dispatchers.IO) {
+            val key = key(store)
+            if (key.isBlank()) return@withContext null to "Ligue a IA no card da IA da aba Assistente."
+            val gen = JSONObject().put("maxOutputTokens", maxTokens).put("temperature", temp)
+            if (json) gen.put("responseMimeType", "application/json")
+            val body = JSONObject()
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sys))))
+                .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+                .put("generationConfig", gen).toString()
+            var r = call(model(store), key, body)
+            if (r.code == 404 && model(store) != FALLBACK_MODEL) r = call(FALLBACK_MODEL, key, body)
+            when (r.code) {
+                200 -> (if (json) parseRaw(r.body) else parse(r.body))?.let { it to null } ?: (null to "Não consegui entender a resposta da IA.")
+                400 -> null to "A IA não conseguiu ler esse conteúdo."
+                401, 403 -> null to "A chave da IA parece inválida. Confira no card da IA."
+                413 -> null to "Ficou grande demais para enviar."
+                429 -> null to "Você chegou no limite grátis da IA por agora. Tente mais tarde."
+                -1 -> null to (if (r.body == "sem internet") "Sem internet agora." else "Não consegui falar com a IA (${r.body}).")
+                else -> null to "A IA deu erro (${r.code}). Tente de novo."
+            }
+        }
+
+    fun textPart(t: String): JSONObject = JSONObject().put("text", t)
+    fun filePart(mime: String, b64: String): JSONObject = JSONObject().put("inlineData", JSONObject().put("mimeType", mime).put("data", b64))
+
+    /** Texto da resposta sem mexer em nada (para JSON). */
+    private fun parseRaw(json: String): String? = runCatching {
+        val parts = JSONObject(json).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+        (0 until parts.length()).map { parts.getJSONObject(it) }.filter { !it.optBoolean("thought") }
+            .joinToString("") { it.optString("text") }.trim()
+            .removePrefix("```json").removePrefix("```").removeSuffix("```").trim().ifBlank { null }
+    }.getOrNull()
+
     private data class Res(val code: Int, val body: String)
 
     /** Chama a IA; se a conexão falhar, tenta mais uma vez antes de desistir. */

@@ -26,6 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galvas.hub.data.Store
 import com.galvas.hub.system.Challenges
+import com.galvas.hub.system.GameBreak
+import com.galvas.hub.voice.Ai
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import com.galvas.hub.ui.components.*
 import com.galvas.hub.ui.theme.Hub
 import com.galvas.hub.ui.theme.Mono
@@ -58,6 +64,33 @@ fun ChallengeScreen(onBack: () -> Unit) {
         rev++
     }
 
+    // Caça ao tesouro: tira a foto e a IA confere se achou as coisas certas
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    val gbOn = remember(rev) { GameBreak.on(s) }
+    val gbMin = remember(rev) { GameBreak.minutes(s) }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        val goal = cur?.optString("text")?.substringAfter(": ") ?: return@rememberLauncherForActivityResult
+        if (bmp == null) return@rememberLauncherForActivityResult
+        checking = true; msg = "Conferindo a foto…"
+        scope.launch {
+            val b64 = withContext(Dispatchers.Default) {
+                val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+                android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            }
+            val sys = "Você é o juiz de uma caça ao tesouro em casa. Responda em português, começando com SIM ou NAO, e depois uma frase curta e divertida."
+            val (a, err) = Ai.generate(s, sys, JSONArray().put(Ai.filePart("image/jpeg", b64))
+                .put(Ai.textPart("O desafio era achar e fotografar: $goal. A foto mostra isso?")), maxTokens = 120, temp = 0.6)
+            checking = false
+            when {
+                a == null -> { Challenges.done(ctx); msg = "Não deu para a IA conferir ($err). Contei mesmo assim 😉" }
+                a.trim().uppercase().startsWith("SIM") -> { Challenges.done(ctx); msg = "✓ " + a.trim().drop(3).trimStart(',', '.', '!', ' ') }
+                else -> msg = "Ainda não: " + a.trim().removePrefix("NAO").removePrefix("NÃO").trimStart(',', '.', '!', ' ')
+            }
+            rev++
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 130.dp),
@@ -84,7 +117,9 @@ fun ChallengeScreen(onBack: () -> Unit) {
                     Text(cur.optString("text"), color = Hub.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton("Feito ✓", Color.White, Color.Black, Modifier.weight(1f)) { Challenges.done(ctx); msg = "Boa! Contou na sua sequência 🔥"; rev++ }
+                        if (Challenges.isHunt(cur)) PillButton(if (checking) "Conferindo…" else "Tirar foto 📷", Color.White, Color.Black, Modifier.weight(1f)) {
+                            if (!checking) photo.launch(null)
+                        } else PillButton("Feito ✓", Color.White, Color.Black, Modifier.weight(1f)) { Challenges.done(ctx); msg = "Boa! Contou na sua sequência 🔥"; rev++ }
                         PillButton("Trocar", Color(0xFF232325), Hub.Text, Modifier.weight(1f)) { Challenges.now(ctx); rev++ }
                     }
                 } else {
@@ -94,7 +129,7 @@ fun ChallengeScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     PillButton("Me dá um desafio agora", Color.White, Color.Black, Modifier.fillMaxWidth()) { Challenges.now(ctx); rev++ }
                 }
-                msg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Hub.Green, fontSize = 13.sp) }
+                msg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = if (it.startsWith("Ainda")) Hub.Orange else Hub.Green, fontSize = 13.sp) }
             }
         }
 
@@ -149,6 +184,26 @@ fun ChallengeScreen(onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // ---------- pausa do jogo ----------
+        item {
+            GlassCard(radius = 26.dp, padding = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("🎮 Pausa do jogo", color = Hub.Text, fontWeight = FontWeight.SemiBold)
+                        Text("Jogando muito tempo seguido no celular? Chega um desafio físico rápido. Vale todo dia.", color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    GlowToggle(gbOn, { v -> save { s.putBool("gbOn", v) } })
+                }
+                if (gbOn) {
+                    Spacer(Modifier.height(8.dp))
+                    val opts = listOf(30, 45, 60, 90, 120)
+                    Stepper("Depois de", "${gbMin} min", { opts.lastOrNull { it < gbMin }?.let { v -> save { s.putLong("gbMin", v.toLong()) } } },
+                        { opts.firstOrNull { it > gbMin }?.let { v -> save { s.putLong("gbMin", v.toLong()) } } })
+                    Text("Usa o serviço de Acessibilidade do Galvas Hub para saber quando um jogo está aberto.", color = Hub.Faint, fontSize = 11.sp)
                 }
             }
         }

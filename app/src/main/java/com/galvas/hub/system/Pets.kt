@@ -25,38 +25,35 @@ import kotlin.math.hypot
 import kotlin.random.Random
 
 /**
- * Um bicho do jogo do labirinto, com a folha de sprites já organizada:
- * grade de [cols] colunas; cada linha de [rows] é uma animação ("baixo", "direita", "esquerda", "cima", e extras).
+ * Um bicho animado (pacote Duelyst): uma folha PNG + os recortes de cada quadro.
+ * Animações: idle, breathing, run, attack, hit, death. Os desenhos olham para a direita.
  */
-data class PetKind(
-    val id: String, val name: String, val file: String, val cols: Int, val rows: Int,
-    val anims: Map<String, Int>,        // nome da animação -> linha
-    val frames: Map<String, Int>,       // quantos quadros cada linha tem (padrão = cols)
-    val extras: List<String>,           // animações especiais (aparecem quando você toca nele)
-    val scale: Float = 1f,
-    val floats: Boolean = false,        // fantasmas flutuam em vez de andar
-)
+class PetKind(val id: String, val size: Int, val anims: Map<String, List<IntArray>>) {
+    val name: String = id.substringAfter('_').replace(Regex("(mk2|02|tier2)$"), "")
+        .replaceFirstChar { it.uppercase() }
+    fun has(a: String) = anims[a]?.isNotEmpty() == true
+}
 
 object PetCatalog {
-    /** Lê assets/pets/index.json (gerado a partir das folhas de sprites do jogo). */
-    fun all(ctx: Context): List<PetKind> = runCatching {
-        val o = JSONObject(ctx.assets.open("pets/index.json").bufferedReader().readText())
-        val a = o.getJSONArray("pets")
-        (0 until a.length()).map { i ->
-            val p = a.getJSONObject(i)
-            val an = p.getJSONObject("anims"); val fr = p.optJSONObject("frames")
-            PetKind(
-                p.getString("id"), p.getString("name"), p.getString("file"), p.getInt("cols"), p.getInt("rows"),
-                an.keys().asSequence().associateWith { an.getInt(it) },
-                fr?.keys()?.asSequence()?.associateWith { fr.getInt(it) } ?: emptyMap(),
-                p.optJSONArray("extras")?.let { e -> (0 until e.length()).map { e.getString(it) } } ?: emptyList(),
-                p.optDouble("scale", 1.0).toFloat(), p.optBoolean("floats", false),
-            )
+    @Volatile private var cache: JSONObject? = null
+    private fun index(ctx: Context): JSONObject? = cache ?: runCatching {
+        JSONObject(ctx.assets.open("pets/duelyst.json").bufferedReader().readText())
+    }.getOrNull()?.also { cache = it }
+
+    fun ids(ctx: Context): List<String> = index(ctx)?.keys()?.asSequence()?.toList() ?: emptyList()
+
+    fun kind(ctx: Context, id: String): PetKind? = runCatching {
+        val o = index(ctx)!!.getJSONObject(id)
+        val a = o.getJSONObject("a")
+        val m = a.keys().asSequence().associateWith { k ->
+            val arr = a.getJSONArray(k)
+            (0 until arr.length()).map { i -> val f = arr.getJSONArray(i); IntArray(6) { f.getInt(it) } }
         }
-    }.getOrDefault(emptyList())
+        PetKind(id, o.getJSONArray("s").getInt(0), m)
+    }.getOrNull()
 
     fun sheet(ctx: Context, k: PetKind): Bitmap? = runCatching {
-        ctx.assets.open("pets/${k.file}").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false }) }
+        ctx.assets.open("pets/duelyst/${k.id}.png").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false }) }
     }.getOrNull()
 }
 
@@ -73,17 +70,20 @@ object Pets {
     /** Chama um bicho aleatório (até 3 de uma vez). Devolve o nome, ou um aviso. */
     fun spawn(ctx: Context): String {
         val s = AppVolumeService.instance ?: return "Ligue o serviço de Acessibilidade do Galvas Hub para os bichinhos aparecerem."
-        val all = PetCatalog.all(ctx)
+        val all = PetCatalog.ids(ctx)
         if (all.isEmpty()) return "Ainda não tem bichos instalados no app."
         if (live.size >= MAX) { live.removeAt(0).remove() }
         val used = live.map { it.kind.id }.toSet()
-        val k = all.filter { it.id !in used }.ifEmpty { all }.random()
+        val k = PetCatalog.kind(ctx, all.filter { it !in used }.ifEmpty { all }.random()) ?: return "Não consegui abrir esse bicho."
         val sheet = PetCatalog.sheet(ctx, k) ?: return "Não consegui abrir o desenho do ${k.name}."
         live += PetWindow(s, k, sheet) { live.remove(it) }.also { it.show() }
         return "${k.name} apareceu!"
     }
 
     fun clear() { live.toList().forEach { it.remove() }; live.clear() }
+
+    /** Todos os bichos na tela comemoram (ex.: você terminou um desafio). */
+    fun celebrate(msg: String = "Boa!!") { live.forEach { it.celebrate(msg) } }
 }
 
 @SuppressLint("ClickableViewAccessibility", "ViewConstructor")
@@ -93,10 +93,8 @@ private class PetWindow(
     private val wm = s.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val dm = s.resources.displayMetrics
     private val d = dm.density
-    private val rows = kind.rows
-    private fun cellW() = sheet.width / kind.cols
-    private val sizePx = (88 * d * kind.scale).toInt()
-    private val win = (sizePx * 1.9f).toInt()     // janela um pouco maior que o bicho (cabe o balão de fala)
+    private val sizePx = (140 * d).toInt()   // o desenho ocupa a metade de baixo do quadro
+    private val win = sizePx                     // o balão de fala cabe na parte vazia de cima
 
     private val lp = WindowManager.LayoutParams(
         win, win, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -109,7 +107,7 @@ private class PetWindow(
     }
 
     // estado
-    private var anim = "baixo"; private var frame = 0
+    private var anim = "idle"; private var faceLeft = Random.nextBoolean(); private var frame = 0
     private var tx = lp.x.toFloat(); private var ty = lp.y.toFloat()
     private var px = lp.x.toFloat(); private var py = lp.y.toFloat()
     private var mode = Mode.IDLE; private var modeUntil = 0L
@@ -117,7 +115,8 @@ private class PetWindow(
     private var hearts = 0f; private var hop = 0f
     private var grabbed = false
     private var shown = false
-    private enum class Mode { IDLE, WALK, SLEEP, SPECIAL, CARRIED }
+    private enum class Mode { IDLE, WALK, SLEEP, SPECIAL, CARRIED, LEAVING }
+    private var nextCheck = 0L
 
     private val view = object : View(s) {
         val pix = Paint().apply { isFilterBitmap = false; isAntiAlias = false }   // pixel art nítida
@@ -128,27 +127,36 @@ private class PetWindow(
         override fun onDraw(c: Canvas) {
             val cx = width / 2f; val base = height * 0.92f
             // sombra no chão (some quando está no ar)
-            val air = if (mode == Mode.CARRIED) 18 * d else hop + if (kind.floats) 10 * d else 0f
-            val sw = sizePx * 0.55f * (1f - (air / (60 * d)).coerceIn(0f, 0.6f))
-            c.drawOval(RectF(cx - sw / 2, base - 6 * d, cx + sw / 2, base + 3 * d), shadow)
+            val air = if (mode == Mode.CARRIED) 18 * d else hop
+            val sw = sizePx * 0.45f * (1f - (air / (60 * d)).coerceIn(0f, 0.6f))
+            c.drawOval(RectF(cx - sw / 2, base - 5 * d, cx + sw / 2, base + 3 * d), shadow)
             // quadro atual
-            val row = kind.anims[anim] ?: kind.anims["baixo"] ?: 0
-            val n = kind.frames[anim] ?: kind.cols
-            val f = if (mode == Mode.SLEEP) 0 else frame % maxOf(1, n)
-            val cw = cellW(); val ch = sheet.height / maxOf(1, rows)
-            val src = Rect(f * cw, row * ch, (f + 1) * cw, (row + 1) * ch)
-            val h = sizePx.toFloat(); val w = h * cw / ch
-            val top = base - h - air
-            c.drawBitmap(sheet, src, RectF(cx - w / 2, top, cx + w / 2, top + h), pix)
-            if (mode == Mode.SLEEP) c.drawText("z z", cx + w * 0.4f, top + 8 * d, txt.apply { color = Color.WHITE })
+            val list = kind.anims[anim] ?: kind.anims["idle"] ?: kind.anims["breathing"] ?: kind.anims.values.first()
+            val f = list[(if (mode == Mode.SLEEP) 0 else frame).mod(list.size)]
+            val k = sizePx.toFloat() / kind.size          // escala do quadro original
+            val left = cx - sizePx / 2f; val top = base - sizePx * 0.86f - air  // os pés ficam ~14% acima do fim do quadro
+            val dst = RectF(left + f[4] * k, top + f[5] * k, left + (f[4] + f[2]) * k, top + (f[5] + f[3]) * k)
+            val w = dst.width()
+            c.save()
+            if (faceLeft) c.scale(-1f, 1f, cx, 0f)
+            c.drawBitmap(sheet, Rect(f[0], f[1], f[0] + f[2], f[1] + f[3]), dst, pix)
+            c.restore()
+            if (mode == Mode.SLEEP) c.drawText("z z", cx + w * 0.4f, top + sizePx * 0.45f, txt.apply { color = Color.WHITE })
             txt.color = Color.BLACK
             // corações
-            if (hearts > 0f) { heart.alpha = (hearts * 255).toInt().coerceIn(0, 255); c.drawText("♥", cx, top - (1f - hearts) * 30 * d, heart) }
+            if (hearts > 0f) { heart.alpha = (hearts * 255).toInt().coerceIn(0, 255); c.drawText("♥", cx, top + sizePx * 0.4f - (1f - hearts) * 30 * d, heart) }
             // balão de fala
             bubble?.let { t ->
-                val tw = txt.measureText(t) + 16 * d
-                val r = RectF(cx - tw / 2, 2 * d, cx + tw / 2, 26 * d)
-                c.drawRoundRect(r, 12 * d, 12 * d, bub); c.drawText(t, cx, 19 * d, txt)
+                // quebra em linhas para caber na largura da janela
+                val maxW = width - 20 * d
+                val lines = mutableListOf<String>(); var cur = ""
+                t.split(' ').forEach { wd -> val tryL = if (cur.isEmpty()) wd else "$cur $wd"; if (txt.measureText(tryL) > maxW && cur.isNotEmpty()) { lines += cur; cur = wd } else cur = tryL }
+                if (cur.isNotEmpty()) lines += cur
+                val lh = 15 * d
+                val tw = (lines.maxOf { txt.measureText(it) } + 16 * d).coerceAtMost(width - 4 * d)
+                val r = RectF(cx - tw / 2, 2 * d, cx + tw / 2, 2 * d + 9 * d + lh * lines.size)
+                c.drawRoundRect(r, 12 * d, 12 * d, bub)
+                lines.forEachIndexed { i, l -> c.drawText(l, cx, 2 * d + 16 * d + i * lh, txt) }
             }
         }
     }
@@ -156,8 +164,8 @@ private class PetWindow(
     private val gestures = GestureDetector(s, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapUp(e: MotionEvent): Boolean { react(); return true }
-        override fun onDoubleTap(e: MotionEvent): Boolean { say(listOf("Que fome…", "Bora brincar?", "Hehe", "Me leva no labirinto!").random()); jump(); return true }
-        override fun onLongPress(e: MotionEvent) { if (!grabbed) { say("Tchau!"); h.postDelayed({ remove() }, 700) } }
+        override fun onDoubleTap(e: MotionEvent): Boolean { say(listOf("Que fome…", "Bora brincar?", "Hehe", "Me leva no labirinto!", "Bora um desafio?").random()); jump(); return true }
+        override fun onLongPress(e: MotionEvent) { if (!grabbed) leave() }
     })
 
     private var downX = 0f; private var downY = 0f; private var startX = 0; private var startY = 0
@@ -171,7 +179,7 @@ private class PetWindow(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y }
                 MotionEvent.ACTION_MOVE -> if (grabbed || hypot(e.rawX - downX, e.rawY - downY) > 14 * d) {
-                    grabbed = true; mode = Mode.CARRIED; anim = "baixo"
+                    grabbed = true; mode = Mode.CARRIED; anim = if (kind.has("hit")) "hit" else "idle"
                     lp.x = startX + (e.rawX - downX).toInt(); lp.y = startY + (e.rawY - downY).toInt()
                     px = lp.x.toFloat(); py = lp.y.toFloat(); tx = px; ty = py
                     runCatching { wm.updateViewLayout(view, lp) }
@@ -196,20 +204,42 @@ private class PetWindow(
         }
     }
 
+    private fun nightNow(): Boolean { val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return hr >= 23 || hr < 6 }
+
+    private fun battery(): Int = runCatching {
+        (s.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    }.getOrDefault(100)
+
+    /** Ideia 1: o bicho reage ao estado do celular (bateria e hora). */
+    private fun checkPhone(t: Long) {
+        if (t < nextCheck) return
+        nextCheck = t + 45_000
+        if (mode == Mode.CARRIED || mode == Mode.LEAVING) return
+        val b = battery()
+        when {
+            b in 1..15 -> { anim = if (kind.has("hit")) "hit" else "idle"; frameAcc = 0f; mode = Mode.SPECIAL; modeUntil = t + 1400
+                say(listOf("Bateria em $b%! Me carrega!", "Tô ficando fraco… $b%", "Tomada, rápido!").random()) }
+            nightNow() && Random.nextInt(3) == 0 -> { mode = Mode.SLEEP; modeUntil = t + 20_000; say("Já tá tarde… vai dormir também") }
+        }
+    }
+
     private fun step(t: Long, dt: Float) {
         if (hearts > 0f) hearts = (hearts - dt * 0.8f).coerceAtLeast(0f)
         if (hop > 0f) hop = (hop - dt * 140 * d).coerceAtLeast(0f)
         if (bubble != null && t > bubbleUntil) bubble = null
-        val speed = 70 * d // pixels por segundo
+        checkPhone(t)
+        val speed = 60 * d // pixels por segundo
         when (mode) {
             Mode.CARRIED -> { frameAcc += dt * 10; frame = frameAcc.toInt() }
-            Mode.SPECIAL -> { frameAcc += dt * 8; frame = frameAcc.toInt(); if (t > modeUntil) { mode = Mode.IDLE; anim = "baixo"; modeUntil = t + 1500 } }
-            Mode.SLEEP -> if (t > modeUntil) { mode = Mode.IDLE; say("*bocejo*") }
+            Mode.LEAVING -> { frameAcc += dt * 10; frame = frameAcc.toInt().coerceAtMost((kind.anims["death"]?.size ?: 1) - 1); if (t > modeUntil) remove() }
+            Mode.SPECIAL -> { frameAcc += dt * 12; frame = frameAcc.toInt(); if (t > modeUntil) { mode = Mode.IDLE; anim = "idle"; modeUntil = t + 1500 } }
+            Mode.SLEEP -> { anim = if (kind.has("breathing")) "breathing" else "idle"; if (t > modeUntil) { mode = Mode.IDLE; say("*bocejo*") } }
             Mode.IDLE -> {
-                frame = 0
+                anim = if (kind.has("idle")) "idle" else "breathing"
+                frameAcc += dt * 9; frame = frameAcc.toInt()
                 if (t > modeUntil) {
-                    // decide o que fazer: andar (mais comum), dormir de vez em quando
-                    when (Random.nextInt(10)) {
+                    // decide o que fazer: andar (mais comum), dormir de vez em quando (mais à noite)
+                    when (Random.nextInt(if (nightNow()) 4 else 10)) {
                         0 -> { mode = Mode.SLEEP; modeUntil = t + Random.nextLong(6000, 14000) }
                         else -> {
                             tx = Random.nextInt(0, (dm.widthPixels - win).coerceAtLeast(1)).toFloat()
@@ -222,34 +252,47 @@ private class PetWindow(
             Mode.WALK -> {
                 val dx = tx - px; val dy = ty - py; val dist = hypot(dx, dy)
                 if (dist < 4f) { mode = Mode.IDLE; modeUntil = t + Random.nextLong(1500, 5000); return }
-                anim = if (abs(dx) > abs(dy)) (if (dx > 0) "direita" else "esquerda") else (if (dy > 0) "baixo" else "cima")
+                anim = "run"
+                if (abs(dx) > 2f) faceLeft = dx < 0
                 val m = minOf(dist, speed * dt)
                 px += dx / dist * m; py += dy / dist * m
-                frameAcc += dt * 7; frame = frameAcc.toInt()
+                frameAcc += dt * 12; frame = frameAcc.toInt()
                 lp.x = px.toInt(); lp.y = py.toInt()
                 runCatching { wm.updateViewLayout(view, lp) }
             }
         }
     }
 
-    private fun say(t: String) { bubble = t; bubbleUntil = now() + 2200 }
+    private fun say(t: String) { bubble = t; bubbleUntil = now() + 2400 }
     private fun jump() { hop = 30 * d }
 
-    /** Tocou nele: pula, solta coração e às vezes faz o golpe especial do jogo. */
+    private fun special(ms: Long) {
+        anim = if (kind.has("attack")) "attack" else "idle"; frameAcc = 0f; mode = Mode.SPECIAL; modeUntil = now() + ms
+    }
+
+    /** Tocou nele: pula, solta coração e às vezes faz o golpe do jogo. */
     private fun react() {
         hearts = 1f; jump()
-        if (kind.extras.isNotEmpty() && Random.nextBoolean()) {
-            anim = kind.extras.random(); frameAcc = 0f; mode = Mode.SPECIAL; modeUntil = now() + 1600
-            say(listOf("Olha isso!", "Poder especial!", "Toma!").random())
+        if (Random.nextBoolean()) {
+            special(1400); say(listOf("Olha isso!", "Toma!", "Hyaa!").random())
         } else {
             mode = Mode.IDLE; modeUntil = now() + 1500
-            say(listOf("Oi!", "Hehe", "Cócegas!", "${kind.name}!", "To com tédio também").random())
+            say(listOf("Oi!", "Hehe", "Cócegas!", "${kind.name}!", "Tô com tédio também").random())
         }
+    }
+
+    fun celebrate(msg: String) { hearts = 1f; jump(); special(1600); say(msg) }
+
+    private fun leave() {
+        if (mode == Mode.LEAVING) return
+        say("Tchau!")
+        if (kind.has("death")) { anim = "death"; frameAcc = 0f; mode = Mode.LEAVING; modeUntil = now() + 1300 }
+        else h.postDelayed({ remove() }, 700)
     }
 
     fun show() {
         if (shown) return
-        runCatching { wm.addView(view, lp); shown = true; say("Oi!"); h.post(tick) }
+        runCatching { wm.addView(view, lp); shown = true; say("Oi! Sou o ${kind.name}"); h.post(tick) }
     }
 
     fun remove() {

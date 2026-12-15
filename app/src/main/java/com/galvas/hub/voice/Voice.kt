@@ -193,6 +193,14 @@ class CommandEngine(private val ctx: Context, private val vm: HubViewModel) {
         // ---- Tédio: chama um bichinho ----
         if (has("tedio", "entediado", "chama um bicho", "chama um bichinho")) return com.galvas.hub.system.Pets.spawn(ctx)
 
+        // ---- Diário de voz e Modo prova ----
+        if (has("diario de voz", "meu diario", "abrir diario", "abre o diario")) {
+            runCatching { ctx.startActivity(com.galvas.hub.system.Launch.tab(ctx, 24)) }; return "Abrindo o diário de voz."
+        }
+        if (has("modo prova", "treinar pra prova", "treinar para a prova")) {
+            runCatching { ctx.startActivity(com.galvas.hub.system.Launch.tab(ctx, 23)) }; return "Abrindo o Modo prova."
+        }
+
         // ---- Gastos ----
         if (has("quanto gastei", "quanto eu gastei", "meus gastos", "total de gastos")) {
             val list = com.galvas.hub.system.Expenses.load(ctx)

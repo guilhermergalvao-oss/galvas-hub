@@ -83,7 +83,7 @@ Faça um resumo curto do que funcionou e do que ficou pendente, em português si
 - `system/` — serviços: bateria/música, acessibilidade (barra lateral, volume por app, prints), notebook, atualizador, navegação, clima, agenda
 - `voice/` — comandos de voz e IA (Gemini)
 - `ui/face/FlameCharacter.kt` — personagem de fogo da IA (o fogo mexe quando fala) e o pet da sequência; `AssistActivity.kt` (assistente por cima de outros apps)
-- `ui/screens/MarketScreen.kt`, `VaultScreen.kt`, `DiagnosticScreen.kt`, `AutoClickScreen.kt` (+ `system/AutoClick.kt`), `CollageScreen.kt`, `ChallengeScreen.kt`, `MoreScreen.kt` (+ `system/Pets.kt` = bichinhos do Tédio) — telas da aba Mais
+- `ui/screens/MarketScreen.kt`, `VaultScreen.kt`, `DiagnosticScreen.kt`, `AutoClickScreen.kt` (+ `system/AutoClick.kt`), `CollageScreen.kt`, `ChallengeScreen.kt` (+ GameBreak em `system/Challenges.kt`), `ExamScreen.kt` (+ `system/Exam.kt`), `DiaryScreen.kt`, `MoreScreen.kt` (+ `system/Pets.kt` = bichinhos do Tédio, sprites em `assets/pets/duelyst`) — telas da aba Mais
 - `system/WakePc.kt` — ligar o notebook (Wake-on-LAN) e papel de parede do notebook
 - `app/src/main/assets/desktop/index.html` — página que abre no notebook
 - `notebook/` — ajudante do Windows

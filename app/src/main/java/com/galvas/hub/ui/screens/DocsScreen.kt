@@ -76,7 +76,7 @@ private fun loadPdf(ctx: Context, uri: Uri): DocPage? = runCatching {
 }.getOrNull()
 
 @Composable
-fun DocsScreen(onBack: () -> Unit) {
+fun DocsScreen(onBack: () -> Unit, onExam: () -> Unit = {}) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     val scope = rememberCoroutineScope()
@@ -113,6 +113,17 @@ fun DocsScreen(onBack: () -> Unit) {
         }
     }
 
+    /** Modo prova: a IA cria um banco de perguntas e o app te testa um pouco todo dia. */
+    fun makeExam() {
+        if (pages.isEmpty() || busy) return
+        busy = true; note = "Criando as perguntas do Modo prova… (pode levar 1 minuto)"
+        scope.launch {
+            val err = com.galvas.hub.system.Exam.create(ctx, pages.map { it.mime to it.b64 }, null)
+            busy = false
+            if (err == null) { note = null; onExam() } else note = err
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding().imePadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 130.dp),
@@ -143,7 +154,7 @@ fun DocsScreen(onBack: () -> Unit) {
                 SourceButton(Icons.Rounded.PictureAsPdf, "PDF", Modifier.weight(1f)) { pdf.launch(arrayOf("application/pdf")) }
             }
         }
-        note?.let { n -> item { Text(n, color = Hub.Pink, fontSize = 12.sp) } }
+        note?.let { n -> item { Text(n, color = if (n.startsWith("Criando")) Hub.Blue else Hub.Pink, fontSize = 12.sp) } }
         if (pages.isEmpty()) item {
             Empty("Tire foto das páginas (pode ser várias) ou escolha um PDF. Depois peça um resumo ou pergunte o que quiser sobre o conteúdo.")
         } else {
@@ -164,6 +175,8 @@ fun DocsScreen(onBack: () -> Unit) {
             }
             if (chat.isEmpty()) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    Text("📝 Modo prova", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape)
+                        .background(Hub.Blue).clickable { makeExam() }.padding(horizontal = 14.dp, vertical = 9.dp))
                     listOf(
                         "Resumir" to "Faça um resumo do documento em tópicos curtos.",
                         "Explicar fácil" to "Explique esse conteúdo de um jeito bem fácil, como para um amigo.",

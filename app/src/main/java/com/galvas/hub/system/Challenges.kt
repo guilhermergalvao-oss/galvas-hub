@@ -40,7 +40,7 @@ object Challenges {
     val TYPES = listOf(
         ChType("fisico", "Físico", "💪"), ChType("along", "Alongamento", "🧘"), ChType("leitura", "Leitura", "📖"),
         ChType("mente", "Mente", "🧠"), ChType("saude", "Saúde", "💧"), ChType("casa", "Organizar", "🧹"),
-        ChType("criativo", "Criativo", "🎨"), ChType("estudo", "Estudo", "🛠️"),
+        ChType("criativo", "Criativo", "🎨"), ChType("estudo", "Estudo", "🛠️"), ChType("caca", "Caça ao tesouro", "🔎"),
     )
     val LEVELS = listOf("Leve", "Médio", "Puxado")
 
@@ -52,7 +52,7 @@ object Challenges {
     fun from(s: Store) = s.getLong("chFrom", 9).toInt()
     fun to(s: Store) = s.getLong("chTo", 21).toInt()
     fun onlyHome(s: Store) = s.getBool("chHome", true)
-    fun types(s: Store): Set<String> = s.getString("chTypes", "fisico,along,leitura,saude").split(',').filter { it.isNotBlank() }.toSet()
+    fun types(s: Store): Set<String> = s.getString("chTypes", "fisico,along,leitura,saude,caca").split(',').filter { it.isNotBlank() }.toSet()
     fun hasHome(s: Store) = s.getString("chHomeLat", "").isNotBlank()
 
     // ---------- desafios (o número cresce com o nível) ----------
@@ -79,9 +79,17 @@ object Challenges {
                 "Tire uma foto bonita de algo da sua casa", "Faça um rabisco de um personagem novo")
             "estudo" -> listOf("Revise ${n(5)} minutos de uma matéria do SENAI", "Explique em voz alta como funciona um motor diesel",
                 "Desenhe de memória um componente de máquina pesada", "Faça ${n(3)} perguntas de prova sobre o que você estudou")
+            "caca" -> HUNT.shuffled().take(1 + lv).let { listOf("Ache e fotografe: " + it.joinToString(" + ")) }
             else -> listOf("Levante e dê uma volta pela casa")
         }
     }
+
+    /** Coisas para a Caça ao tesouro (a IA confere na foto). Nível maior = mais coisas na mesma foto. */
+    val HUNT = listOf("algo vermelho", "uma colher", "algo redondo", "um livro", "uma planta", "algo com rodas", "uma chave",
+        "algo macio", "um copo", "algo azul", "uma ferramenta", "algo com um número escrito", "um calçado", "uma fruta",
+        "algo que faz barulho", "um carregador", "algo de metal", "um controle", "algo amarelo", "uma caneta")
+
+    fun isHunt(cur: JSONObject?) = cur?.optString("type") == "caca"
 
     fun pick(ctx: Context): Pair<ChType, String> {
         val s = Store(ctx)
@@ -173,14 +181,14 @@ object Challenges {
     fun now(ctx: Context): Pair<ChType, String> { val p = pick(ctx); setCurrent(ctx, p.first, p.second); return p }
 
     @SuppressLint("MissingPermission")
-    fun notifyNow(ctx: Context, t: ChType, text: String) {
+    fun notifyNow(ctx: Context, t: ChType, text: String, title: String? = null) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel("desafios", "Desafios", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(ctx, 431, Launch.tab(ctx, TAB), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, "desafios").setSmallIcon(R.drawable.ic_stat_hub)
-            .setContentTitle("${t.emoji} Desafio ${t.name.lowercase()}").setContentText(text)
+            .setContentTitle(title ?: "${t.emoji} Desafio ${t.name.lowercase()}").setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true)
-            .addAction(0, "Feito ✓", pi(ctx, ChallengeReceiver.DONE, 432))
+            .apply { if (t.id == "caca") addAction(0, "Tirar foto", open) else addAction(0, "Feito ✓", pi(ctx, ChallengeReceiver.DONE, 432)) }
             .addAction(0, "Trocar", pi(ctx, ChallengeReceiver.SWAP, 433))
             .build()
         runCatching { nm.notify(430, n) }
@@ -203,6 +211,16 @@ object Challenges {
         s.saveHabits(habits)
         DesktopLink.dataVersion++
         ctx.getSystemService(NotificationManager::class.java)?.cancel(430)
+        // os bichinhos do Tédio que estiverem na tela comemoram
+        android.os.Handler(android.os.Looper.getMainLooper()).post { Pets.celebrate(listOf("Desafio feito!", "Boa, monstro!", "Mandou bem!").random()) }
+    }
+
+    /** Pausa do jogo: um desafio físico rápido (usa o seu nível). */
+    fun gameBreak(ctx: Context, minutes: Int) {
+        val t = TYPES.first { it.id == if (Random.nextBoolean()) "fisico" else "along" }
+        val text = bank(t.id, level(Store(ctx))).random()
+        setCurrent(ctx, t, text)
+        notifyNow(ctx, t, "Você tá jogando há $minutes min. Pausa rápida: $text", "🎮 Pausa do jogo")
     }
 
     fun todayDone(ctx: Context): Int {
@@ -217,6 +235,7 @@ class ChallengeReceiver : BroadcastReceiver() {
         const val FIRE = "com.galvas.hub.CH_FIRE"
         const val DONE = "com.galvas.hub.CH_DONE"
         const val SWAP = "com.galvas.hub.CH_SWAP"
+        const val EXAM = "com.galvas.hub.EXAM_REMIND"
     }
     override fun onReceive(ctx: Context, i: Intent) {
         when (i.action) {
@@ -227,7 +246,59 @@ class ChallengeReceiver : BroadcastReceiver() {
                 // reenvia a notificação com o desafio novo
                 Challenges.notifyNow(ctx, t, text)
             }
-            Intent.ACTION_BOOT_COMPLETED -> Challenges.schedule(ctx)
+            EXAM -> Exam.remind(ctx)
+            Intent.ACTION_BOOT_COMPLETED -> { Challenges.schedule(ctx); Exam.schedule(ctx) }
+        }
+    }
+}
+
+/**
+ * Pausa do jogo: o serviço de acessibilidade avisa qual app está na frente.
+ * Se for um jogo e você ficar [minutes] seguidos nele (saídas de até 5 min não zeram), chega um desafio físico.
+ */
+object GameBreak {
+    fun on(s: Store) = s.getBool("gbOn", true)
+    fun minutes(s: Store) = s.getLong("gbMin", 60).toInt()
+
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private val games = mutableMapOf<String, Boolean>()
+    private var inGame = false
+    private var sessionStart = 0L
+    private var leftAt = 0L
+    private var nextWarn = 0L
+    private var appCtx: Context? = null
+
+    @Suppress("DEPRECATION")
+    private fun isGame(ctx: Context, pkg: String) = games.getOrPut(pkg) {
+        runCatching {
+            val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+            ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME || (ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
+        }.getOrDefault(false)
+    }
+
+    private val check = Runnable {
+        val c = appCtx ?: return@Runnable
+        val s = Store(c)
+        if (!inGame || !on(s)) return@Runnable
+        val now = System.currentTimeMillis()
+        if (now >= nextWarn - 1000) {
+            Challenges.gameBreak(c, ((now - sessionStart) / 60_000).toInt())
+            nextWarn = now + minutes(s) * 60_000L
+        }
+        arm()
+    }
+
+    private fun arm() { h.removeCallbacks(check); h.postDelayed(check, (nextWarn - System.currentTimeMillis()).coerceAtLeast(5_000)) }
+
+    fun onApp(ctx: Context, pkg: String) {
+        appCtx = ctx.applicationContext
+        val now = System.currentTimeMillis()
+        val game = isGame(ctx, pkg)
+        if (game && !inGame) {
+            if (sessionStart == 0L || now - leftAt > 5 * 60_000) { sessionStart = now; nextWarn = now + minutes(Store(ctx)) * 60_000L }
+            inGame = true; arm()
+        } else if (!game && inGame) {
+            inGame = false; leftAt = now; h.removeCallbacks(check)
         }
     }
 }

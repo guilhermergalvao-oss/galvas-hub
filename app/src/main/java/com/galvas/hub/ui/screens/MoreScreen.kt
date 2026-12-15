@@ -32,6 +32,8 @@ private data class Tool(val tab: Int, val icon: ImageVector, val title: String, 
 
 private val tools = listOf(
     Tool(Tabs.CHALLENGES, Icons.Rounded.EmojiEvents, "Desafios", "Em casa? Um desafio rápido", Hub.Orange),
+    Tool(Tabs.EXAM, Icons.Rounded.School, "Modo prova", "10 min de perguntas por dia", Hub.Blue),
+    Tool(Tabs.DIARY, Icons.Rounded.KeyboardVoice, "Diário de voz", "Fale do seu dia, a IA resume", Hub.Purple),
     Tool(Tabs.COLLAGE, Icons.Rounded.Collections, "Quadro", "Colagem sem fundo para imprimir", Hub.Pink),
     Tool(Tabs.FOCUS, Icons.Rounded.Timer, "Modo foco", "Estudar sem distração", Hub.Purple),
     Tool(Tabs.EXPENSES, Icons.Rounded.ReceiptLong, "Gastos", "Para onde vai o dinheiro", Hub.Green),

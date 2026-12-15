@@ -129,14 +129,26 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
   para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu (precisa do "Acesso a notificações").
 
 ## Tédio (tela inicial e barra lateral)
-- "Tédio!" chama um bicho aleatório do jogo do labirinto que passeia por cima de qualquer app (até 3 de uma vez).
-  Toque = reage (às vezes faz o poder especial), dois toques = fala, arrastar = carregar, segurar = vai embora.
+- "Tédio!" chama um dos 658 bichos animados (pacote Duelyst) que passeia por cima de qualquer app (até 3 de uma vez).
+  Toque = pula e às vezes ataca, dois toques = fala, arrastar = carregar, segurar = vai embora (com animação).
+  Ele reage ao celular: reclama com bateria abaixo de 15%, dorme mais à noite e comemora quando você termina um desafio.
   Por voz: "to com tédio". Precisa do serviço de Acessibilidade ligado.
 
 ## Desafios (aba Mais)
 - No fim de semana (ou todo dia, se marcar "férias"), quando você está em casa, chega um desafio rápido:
   físico, alongamento, leitura, mente, saúde, organizar, criativo ou estudo. Você escolhe nível, quantas vezes por dia,
   horário e tipos. "Feito ✓" conta no hábito "Desafios" (sequência). "Estou em casa agora" salva a casa.
+- **Caça ao tesouro**: "ache e fotografe" (ex.: algo vermelho + uma colher). Toque em "Tirar foto" e a IA confere.
+- **Pausa do jogo**: jogando no celular por 60 min seguidos (dá para mudar para 30 a 120), chega um desafio físico. Vale todo dia.
+
+## Modo prova (aba Mais)
+- No Leitor de documentos, mande a apostila e toque em "📝 Modo prova": a IA cria umas 25 perguntas de múltipla escolha.
+- Coloque a data da prova. Todo dia, no horário escolhido, o app lembra de treinar 10 minutos até a prova.
+- Mostra quantas acertou, minutos do dia e quantos dias seguidos você treinou. Por voz: "modo prova".
+
+## Diário de voz (aba Mais)
+- Fale como foi o dia (pode falar várias vezes ou corrigir digitando). A IA escreve um resumo curto e entende o humor.
+- Cada página também entra no Humor (etiqueta "Diário"). Por voz: "meu diário".
 
 ## Quadro (aba Mais)
 - Escolha várias fotos e o tamanho (10×15 até 50×70 cm, A4, A3 ou qualquer medida). O app tira o fundo de cada foto
