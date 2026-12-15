@@ -60,6 +60,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.GalvasHub">
+        <!-- baixa o recorte de fundo do Google junto com o app (para o Quadro/colagem) -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
+
 
         <activity
             android:name=".MainActivity"

@@ -80,5 +80,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0") // carregar fotos da galeria
+    // Quadro/colagem: recorte automático do fundo (roda no celular, pelo Google Play Services)
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

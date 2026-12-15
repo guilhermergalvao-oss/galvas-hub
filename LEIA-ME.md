@@ -134,6 +134,13 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
   para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu.
 - Precisa do "Acesso a notificações" ligado (é assim que o app vê o que está tocando e guarda as capas).
 
+## Quadro (aba Mais)
+- Escolha várias fotos e o tamanho (10×15 até 50×70 cm, A4, A3 ou qualquer medida). O app tira o fundo de cada foto
+  (recorte do Google, no próprio celular) e monta uma colagem em folha branca, ocupando o quadro todo.
+- Toque numa foto para alternar "sem fundo"/"original"; "Misturar" muda a ordem; ajuste a margem e o espaço entre as fotos.
+- "Salvar quadro" gera a imagem no tamanho de impressão (300 dpi; quadros muito grandes usam um pouco menos)
+  em Fotos › Pictures › GalvasHub. Na gráfica, peça para imprimir no tamanho escolhido, em 100% (sem cortar).
+
 ## Rotina (aba Mais)
 - **Modo foco**: timer de 15/25/50 min. Silencia o celular (Não perturbe), tira as redes sociais da barra lateral e, quando acaba,
   marca o hábito "Foco" (conta na sequência). Por voz: "modo foco de 50 minutos" / "para o foco".
