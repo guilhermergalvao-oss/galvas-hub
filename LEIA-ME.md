@@ -47,7 +47,6 @@ Se o Android disser "configuração restrita": Configurações > Apps > Galvas H
 ## Galeria e pastas
 - Tela inicial > card "Galeria": álbuns em pastas de vidro, carrossel em destaque, grade e visualizador.
 - "Minhas pastas": crie pastas e guarde fotos, PDFs, documentos ou qualquer arquivo (o arquivo original fica onde está).
-- Pinterest: card na galeria com atalho; para ver seus Pins dentro do app é preciso autorizar
   (já tem uma tarefa de lembrete na sua lista).
 
 ## Modos rápidos
@@ -118,7 +117,6 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 - **Diagnóstico**: RAM, armazenamento, temperatura, economia de energia, apps mais usados e dicas do que está deixando o celular lento.
 - **Auto clique e macros**: mira arrastável que clica sozinha no intervalo escolhido; macros com passos (abrir app, esperar, tocar, arrastar, voltar…).
   Usa o serviço de acessibilidade do Galvas Hub. Um botão "Parar" aparece no topo enquanto roda.
-- **Pinterest**: cole um token de acesso (developers.pinterest.com, permissões boards:read e pins:read) e veja suas pastas e pins.
 
 ## Notebook: ligar pelo celular e papel de parede
 - Card **Notebook** > **Ligar notebook**: manda o "pacote mágico" pela rede de casa. Funciona com o notebook em suspensão/hibernação
