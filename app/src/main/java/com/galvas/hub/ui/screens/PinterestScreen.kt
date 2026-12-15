@@ -68,8 +68,77 @@ private fun parsePins(o: JSONObject): List<Pin> {
  * Pinterest dentro do Galvas Hub. A Pinterest não deixa apps pessoais entrarem com login e senha,
  * então você cria um "token de acesso" grátis no site de desenvolvedores e cola aqui (uma vez só).
  */
+/**
+ * Pinterest no app. Sem token (o Pinterest não aprovou apps pessoais), abre o próprio site do Pinterest
+ * dentro do Galvas Hub: você entra na conta uma vez e ele fica conectado.
+ */
 @Composable
 fun PinterestScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val hasToken = remember { Store(ctx).getString("pinToken", "").isNotBlank() }
+    if (hasToken) PinterestApiScreen(onBack) else PinterestWebScreen(onBack)
+}
+
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun PinterestWebScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val store = remember { Store(ctx) }
+    var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var canBack by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    val user = store.getString("pinUser", "grodriguesquintinogalvo")
+    androidx.activity.compose.BackHandler { if (canBack) web?.goBack() else onBack() }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = 110.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SquareButton(Icons.Rounded.ArrowBack, "Voltar") { if (canBack) web?.goBack() else onBack() }
+            Spacer(Modifier.width(12.dp))
+            Text("Pinterest", color = Hub.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            listOf(
+                Icons.Rounded.Home to "https://br.pinterest.com/",
+                Icons.Rounded.Dashboard to "https://br.pinterest.com/$user/_saved/",
+            ).forEach { (ic, url) ->
+                Spacer(Modifier.width(8.dp))
+                SquareButton(ic, "Abrir") { web?.loadUrl(url) }
+            }
+        }
+        if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Color(0xFFE60023))
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { c ->
+                android.webkit.WebView(c).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    webViewClient = object : android.webkit.WebViewClient() {
+                        override fun shouldOverrideUrlLoading(v: android.webkit.WebView, r: android.webkit.WebResourceRequest): Boolean {
+                            val u = r.url
+                            // links do Pinterest ficam aqui dentro; o resto abre no navegador
+                            if (u.host?.contains("pinterest") == true || u.host?.contains("accounts.google") == true) return false
+                            runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            return true
+                        }
+                        override fun onPageStarted(v: android.webkit.WebView, url: String?, f: android.graphics.Bitmap?) { loading = true }
+                        override fun onPageFinished(v: android.webkit.WebView, url: String?) {
+                            loading = false; canBack = v.canGoBack()
+                            android.webkit.CookieManager.getInstance().flush()
+                        }
+                    }
+                    loadUrl("https://br.pinterest.com/$user/_saved/")
+                    web = this
+                }
+            },
+            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
+        )
+    }
+}
+
+@Composable
+private fun PinterestApiScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     var token by remember { mutableStateOf(store.getString("pinToken", "")) }
