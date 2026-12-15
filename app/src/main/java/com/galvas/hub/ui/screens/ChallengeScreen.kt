@@ -169,7 +169,7 @@ fun ChallengeScreen(onBack: () -> Unit) {
                         locPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("Para o app saber que você está em casa com ele fechado, a localização precisa estar em \\"Permitir o tempo todo\\". " +
+                    Text("Para o app saber que você está em casa com ele fechado, a localização precisa estar em \"Permitir o tempo todo\". " +
                         "Se não der para saber onde você está, o desafio chega mesmo assim.", color = Hub.Faint, fontSize = 11.sp, lineHeight = 15.sp)
                     Text("Abrir permissão de localização", color = Hub.Blue, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).clickable {
                         ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
