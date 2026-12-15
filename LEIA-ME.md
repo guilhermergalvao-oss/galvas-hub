@@ -126,6 +126,14 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 - **Fundo do notebook**: escolha uma foto no celular e ela vira o papel de parede da janela do Hub no notebook.
 - **Atualizar-Celular.bat** (pasta notebook): compila e instala a versão nova no celular pelo cabo, sem abrir o Android Studio.
 
+## Música: Mix e roda de capas
+- **Mix** (card no topo da aba Música): carrossel de capas de vidro com as músicas que você já ouviu. Toque na capa do meio para
+  pôr no mix (ganha um número), depois "Tocar". Ou "Mix automático" (as que você mais ouve + recentes + esquecidas, embaralhadas).
+  O mix toca uma atrás da outra pedindo ao Spotify; a barra de vidro embaixo controla.
+- **Barra lateral > ícone de nota musical**: as capas num arco grande (estilo "People / Works"). Gire e toque na capa da frente
+  para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu.
+- Precisa do "Acesso a notificações" ligado (é assim que o app vê o que está tocando e guarda as capas).
+
 ## Rotina (aba Mais)
 - **Modo foco**: timer de 15/25/50 min. Silencia o celular (Não perturbe), tira as redes sociais da barra lateral e, quando acaba,
   marca o hábito "Foco" (conta na sequência). Por voz: "modo foco de 50 minutos" / "para o foco".

@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         Reminders.schedule(this)
         com.galvas.hub.system.Backup.schedule(this)
+        if (com.galvas.hub.system.MediaHub.hasAccess(this)) {
+            com.galvas.hub.system.Mix.load(this); com.galvas.hub.system.Music.start(this)
+        }
         setContent {
             HubTheme {
                 // tela fica ligada se você pediu, ou enquanto estiver navegando

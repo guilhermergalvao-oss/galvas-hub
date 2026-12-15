@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 fun MusicScreen(media: MediaState) {
     val ctx = LocalContext.current
     val np = media.now
+    var showMix by remember { mutableStateOf(false) }
     // a aba inteira pega as cores da capa que está tocando
     val accent by animateColorAsState(np?.palette?.get(0) ?: Hub.Green, tween(900), label = "accent")
     val deep by animateColorAsState(np?.palette?.get(1) ?: Hub.Bg, tween(900), label = "deep")
@@ -74,6 +75,9 @@ fun MusicScreen(media: MediaState) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { ScreenTitle("Player", "Música") }
+
+        // Mix: carrossel das suas músicas para montar uma mistura
+        item { MixEntry(accent) { showMix = true } }
 
         if (!media.access) {
             item {
@@ -161,14 +165,14 @@ fun MusicScreen(media: MediaState) {
                     Modifier.weight(1f).clip(CircleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CtrlIcon(Icons.Rounded.SkipPrevious, "Anterior", Color.Black) { MediaHub.previous(ctx) }
+                    CtrlIcon(Icons.Rounded.SkipPrevious, "Anterior", Color.Black) { com.galvas.hub.system.Mix.previous(ctx) }
                     Box(
                         Modifier.size(54.dp).clip(CircleShape).background(Color.Black).clickable { MediaHub.togglePlay(ctx) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Tocar/pausar", tint = Color.White, modifier = Modifier.size(30.dp))
                     }
-                    CtrlIcon(Icons.Rounded.SkipNext, "Próxima", Color.Black) { MediaHub.next(ctx) }
+                    CtrlIcon(Icons.Rounded.SkipNext, "Próxima", Color.Black) { com.galvas.hub.system.Mix.next(ctx) }
                 }
             }
         }
@@ -178,6 +182,10 @@ fun MusicScreen(media: MediaState) {
 
         // Volume diferente para cada app
         item { AppVolumeCard() }
+    }
+    if (showMix) {
+        androidx.activity.compose.BackHandler { showMix = false }
+        MixView(media) { showMix = false }
     }
     }
 }

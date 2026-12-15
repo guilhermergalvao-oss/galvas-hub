@@ -28,6 +28,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -255,7 +257,7 @@ private fun EdgeContent(ctx: Context, expanded: MutableState<Boolean>) {
                 Row(
                     Modifier.padding(end = 12.dp, bottom = 6.dp).clip(CircleShape).background(bg).padding(4.dp),
                 ) {
-                    listOf(Icons.Rounded.Apps to 1, Icons.Rounded.Tune to 2, Icons.Rounded.DonutLarge to 0).forEach { (icon, m) ->
+                    listOf(Icons.Rounded.Apps to 1, Icons.Rounded.MusicNote to 3, Icons.Rounded.Tune to 2, Icons.Rounded.DonutLarge to 0).forEach { (icon, m) ->
                         Box(
                             Modifier.size(32.dp).clip(CircleShape)
                                 .background(if (mode == m) Color.White else Color.Transparent)
@@ -267,6 +269,7 @@ private fun EdgeContent(ctx: Context, expanded: MutableState<Boolean>) {
                 when (mode) {
                     1 -> AppWheel(apps, bg) { pkg -> expanded.value = false; Wheel.launch(ctx, pkg) }
                     2 -> ModesPanel(ctx, bg, expanded)
+                    3 -> MusicArc(ctx, bg)
                     else -> InfoPanel(ctx, data, bg, expanded)
                 }
             }
@@ -433,6 +436,126 @@ private fun AppWheel(apps: List<WheelApp>, bg: Color, onLaunch: (String) -> Unit
         ) {
             Text(apps[sel].label, color = Color.White, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
             Text("abrir", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+        }
+    }
+}
+
+/**
+ * Roda de músicas (referência "People / Works"): as capas ficam num arco grande saindo da borda.
+ * Gire para cima/baixo; a capa da frente fica grande com o nome. Toque nela para tocar.
+ * Mostra a fila do player (Spotify) ou, sem fila, as músicas que você mais ouviu.
+ */
+@Composable
+private fun MusicArc(ctx: Context, bg: Color) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    var items by remember { mutableStateOf<List<MusicItem>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Music.version.intValue) {
+        items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Music.wheelItems(ctx) }
+        loaded = true
+    }
+    val wDp = 236.dp
+    val hDp = 420.dp
+    val ringR = 168.dp
+    val coverDp = 50.dp
+
+    if (items.isEmpty()) {
+        Box(Modifier.size(190.dp, 130.dp).clip(SideTabShape()).background(bg).padding(18.dp), contentAlignment = Alignment.Center) {
+            Text(
+                if (!loaded) "Carregando…" else if (!MediaHub.hasAccess(ctx)) "Ligue o acesso a notificações do Galvas Hub para ver suas músicas"
+                else "Toque umas músicas no Spotify que elas aparecem aqui",
+                color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+
+    val n = items.size
+    val step = 360f / maxOf(n, 14)
+    var rot by remember { mutableFloatStateOf(0f) }
+    val shown by animateFloatAsState(rot, spring(dampingRatio = 0.8f, stiffness = 380f), label = "music")
+    val sel = (((-Math.round(rot / step)) % n) + n) % n
+    var lastSel by remember { mutableIntStateOf(sel) }
+    LaunchedEffect(sel) { if (sel != lastSel) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); lastSel = sel } }
+    val front = items[sel]
+
+    Column(horizontalAlignment = Alignment.End) {
+        Box(
+            Modifier.size(wDp, hDp).clipToBounds().pointerInput(n) {
+                detectVerticalDragGestures(onDragEnd = { rot = Math.round(rot / step) * step }) { change, dy ->
+                    change.consume(); rot -= dy * 0.26f
+                }
+            },
+        ) {
+            val cx = with(density) { wDp.toPx() }
+            val cy = with(density) { hDp.toPx() } / 2
+            val rPx = with(density) { ringR.toPx() }
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(size.width, size.height / 2)
+                drawCircle(bg, size.height / 2 - 2f, c)
+                // trilho fino do arco, como na referência
+                drawCircle(Color.White.copy(alpha = 0.12f), rPx, c, style = Stroke(1.2f))
+                drawCircle(Color.White.copy(alpha = 0.06f), rPx * 0.62f, c, style = Stroke(1f))
+                // traços ligando cada capa ao centro (estilo "raios")
+                items.indices.forEach { i ->
+                    var d = (i * step + shown) % 360f
+                    if (d > 180f) d -= 360f; if (d < -180f) d += 360f
+                    if (kotlin.math.abs(d) > 95f) return@forEach
+                    val th = Math.toRadians((180f + d).toDouble())
+                    val p1 = Offset(c.x + rPx * 0.68f * kotlin.math.cos(th).toFloat(), c.y + rPx * 0.68f * kotlin.math.sin(th).toFloat())
+                    val p2 = Offset(c.x + rPx * 0.84f * kotlin.math.cos(th).toFloat(), c.y + rPx * 0.84f * kotlin.math.sin(th).toFloat())
+                    drawLine(Color.White.copy(alpha = if (i == sel) 0.7f else 0.18f), p1, p2, 1.5f)
+                }
+            }
+            items.forEachIndexed { i, it ->
+                var d = (i * step + shown) % 360f
+                if (d > 180f) d -= 360f; if (d < -180f) d += 360f
+                if (kotlin.math.abs(d) > 95f) return@forEachIndexed
+                val th = Math.toRadians((180f + d).toDouble())
+                val x = cx + rPx * kotlin.math.cos(th).toFloat()
+                val y = cy + rPx * kotlin.math.sin(th).toFloat()
+                val isFront = i == sel
+                val half = with(density) { coverDp.toPx() } / 2
+                Box(
+                    Modifier.offset { IntOffset((x - half).toInt(), (y - half).toInt()) }.size(coverDp)
+                        .graphicsLayer {
+                            val sc = if (isFront) 1.45f else 0.9f
+                            scaleX = sc; scaleY = sc
+                            alpha = (1f - kotlin.math.abs(d) / 100f).coerceIn(0.12f, 1f)
+                        }
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFF2A2A2C))
+                        .then(if (isFront) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+                        .clickable { if (isFront) Music.play(ctx, it) else rot = -i * step },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (it.art != null) Image(it.art, it.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    else Icon(Icons.Rounded.MusicNote, null, tint = Color.White)
+                }
+            }
+            // nome da música da frente, dentro do arco
+            Column(
+                Modifier.align(Alignment.CenterEnd).width(96.dp).padding(end = 12.dp).clickable { Music.play(ctx, front) },
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(front.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, textAlign = TextAlign.End)
+                Text(front.artist, color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.End)
+                Spacer(Modifier.height(4.dp))
+                Text("▶ tocar", color = Hub.Green, fontSize = 10.sp)
+            }
+        }
+        // controles
+        Row(
+            Modifier.padding(end = 14.dp, top = 4.dp).clip(CircleShape).background(bg).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(Icons.Rounded.SkipPrevious to { Mix.previous(ctx) }, Icons.Rounded.PlayArrow to { MediaHub.togglePlay(ctx) },
+                Icons.Rounded.SkipNext to { Mix.next(ctx) }).forEach { (ic, act) ->
+                Box(Modifier.size(34.dp).clip(CircleShape).clickable { act() }, contentAlignment = Alignment.Center) {
+                    Icon(ic, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
         }
     }
 }
