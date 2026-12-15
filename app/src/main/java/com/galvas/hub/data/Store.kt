@@ -87,7 +87,7 @@ class Store(ctx: Context) {
 
     // ---------- Backup ----------
     /** Chaves que NÃO vão para o backup (senhas, tokens e coisas só deste aparelho). */
-    private val secret = setOf("aiKey", "pinToken", "bkGhToken", "pcMacs", "pcIp", "desktopPin", "briefDay", "focusEnd")
+    private val secret = setOf("aiKey", "pinToken", "bkGhToken", "pcMacs", "pcIp", "desktopPin", "briefDay", "focusEnd", "spAccess", "spRefresh", "spVerifier", "spExpires")
 
     /** Tudo do app (tarefas, hábitos, humor, cofre, gastos, macros, ajustes…), menos senhas e tokens. */
     fun exportAll(): String {

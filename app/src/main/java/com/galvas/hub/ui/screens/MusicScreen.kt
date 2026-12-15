@@ -42,10 +42,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun MusicScreen(media: MediaState) {
+fun MusicScreen(media: MediaState, openMix: MutableState<Boolean> = mutableStateOf(false)) {
     val ctx = LocalContext.current
     val np = media.now
     var showMix by remember { mutableStateOf(false) }
+    LaunchedEffect(openMix.value) { if (openMix.value) { showMix = true; openMix.value = false } }
     // a aba inteira pega as cores da capa que está tocando
     val accent by animateColorAsState(np?.palette?.get(0) ?: Hub.Green, tween(900), label = "accent")
     val deep by animateColorAsState(np?.palette?.get(1) ?: Hub.Bg, tween(900), label = "deep")

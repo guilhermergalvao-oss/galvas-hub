@@ -1,5 +1,7 @@
 package com.galvas.hub
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.os.Build
 import android.content.Intent
@@ -77,6 +79,17 @@ class MainActivity : ComponentActivity() {
     /** Widget, atalho "Falar", bloco rápido ou botão de assistente abrem o app já ouvindo. */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
+        // voltou do login do Spotify: termina a conexão e abre o Mix
+        if (i.data?.scheme == "galvashub" && i.data?.host == "spotify") {
+            val uri = i.data!!
+            lifecycleScope.launch {
+                com.galvas.hub.system.Spotify.handleRedirect(this@MainActivity, uri)
+                com.galvas.hub.system.Spotify.refreshLiked(this@MainActivity)
+            }
+            vm.requestedTab.value = Tabs.MUSIC
+            vm.openMix.value = true
+            return
+        }
         val listen = i.getBooleanExtra(Launch.EXTRA_LISTEN, false) ||
             i.getStringExtra(Launch.EXTRA_LISTEN) == "true" ||
             i.action == Intent.ACTION_ASSIST
@@ -189,7 +202,7 @@ fun HubApp(vm: HubViewModel) {
         ) { t ->
             when (t) {
                 0 -> HomeScreen(vm, battery, media) { tab = it }
-                1 -> MusicScreen(media)
+                1 -> MusicScreen(media, vm.openMix)
                 2 -> TasksScreen(vm)
                 3 -> HabitsScreen(vm)
                 Tabs.MORE -> MoreScreen { tab = it }

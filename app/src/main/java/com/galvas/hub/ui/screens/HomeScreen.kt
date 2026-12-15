@@ -55,7 +55,7 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Cabeçalho: data + relógio (números no estilo do relógio da tela de bloqueio)
+        // Cabeçalho: data + saudação
         item {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
@@ -64,13 +64,9 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
                         color = Hub.Text.copy(alpha = 0.9f), fontSize = 14.sp, fontFamily = Mono, letterSpacing = 2.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    LockClock(now)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Olá, $OWNER", color = Hub.Text, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
                 }
-                Text(
-                    "Olá,\n$OWNER", color = Hub.Text.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 20.sp,
-                    modifier = Modifier.padding(bottom = 22.dp),
-                )
             }
         }
 
@@ -279,27 +275,13 @@ fun StreakCard(vm: HubViewModel, onClick: (() -> Unit)? = null) {
     }
 }
 
-// Mini player estilo widget do Spotify (aba verde com a hora)
+// Mini player estilo widget do Spotify
 @Composable
 private fun MiniPlayer(media: MediaState, now: LocalDateTime, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val np = media.now
     Box {
-        // aba verde
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 18.dp)
-                .drawBehind {
-                    drawCircle(Brush.radialGradient(listOf(Hub.Green.copy(alpha = 0.5f), Color.Transparent)), size.width * 0.8f)
-                }
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(Hub.Green)
-                .padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 26.dp),
-        ) {
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        }
-        GlassCard(Modifier.padding(top = 34.dp), radius = 30.dp, onClick = onClick) {
+        GlassCard(radius = 30.dp, onClick = onClick) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF222224)), contentAlignment = Alignment.Center) {
                     if (np?.art != null) {
@@ -401,28 +383,3 @@ private fun Stat(n: String, label: String) {
 }
 
 
-@Composable
-private fun LockClock(now: LocalDateTime) {
-    // Desenho dos números do relógio da tela de bloqueio: fonte serifada grossa (Gravitas One),
-    // hora em cima e minutos embaixo, bem juntinhos (o espaço é cortado na medida do número).
-    val serif = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.galvas.hub.R.font.gravitas_one)) }
-    val em = 112.dp                 // tamanho da fonte
-    val digitH = em * 0.73f         // altura real dos números nessa fonte
-    val topCut = em * 0.235f        // espaço vazio que a fonte põe em cima dos números
-    val style = androidx.compose.ui.text.TextStyle(
-        color = Hub.Text, fontFamily = serif,
-        fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { em.toSp() },
-        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-        letterSpacing = (-1).sp,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(em * 0.13f)) {
-        listOf("HH", "mm").forEach { p ->
-            Box(Modifier.height(digitH)) {
-                Text(
-                    now.format(DateTimeFormatter.ofPattern(p)), style = style, maxLines = 1, softWrap = false,
-                    modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset(y = -topCut),
-                )
-            }
-        }
-    }
-}

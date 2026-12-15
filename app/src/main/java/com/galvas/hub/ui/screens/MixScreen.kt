@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,6 +40,8 @@ import androidx.compose.ui.zIndex
 import com.galvas.hub.system.MediaHub
 import com.galvas.hub.system.MediaState
 import com.galvas.hub.system.Mix
+import com.galvas.hub.system.SpTrack
+import com.galvas.hub.system.Spotify
 import com.galvas.hub.system.Music
 import com.galvas.hub.system.Track
 import com.galvas.hub.system.coverPalette
@@ -91,44 +94,74 @@ fun MixEntry(accent: Color, onOpen: () -> Unit) {
     }
 }
 
+/** Um card do carrossel: música do seu histórico ou uma curtida do Spotify. */
+private data class MixCard(val id: String, val title: String, val artist: String, val track: Track? = null, val sp: SpTrack? = null)
+
 /**
  * Tela do Mix (referência: carrossel de capas de vidro + barra de controle embaixo).
- * Deslize as capas; toque na capa do meio para colocar/tirar do mix. "Mix automático" monta sozinho.
+ * Com o Spotify conectado: mostra só as suas Músicas Curtidas e cria a playlist "Mix Galvas"
+ * (no Spotify, o botão "Mix" faz uma música entrar por cima da outra).
+ * Sem Spotify: usa as músicas que o app viu você ouvir e toca uma atrás da outra.
  */
 @Composable
 fun MixView(media: MediaState, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val v = Music.version.intValue
-    var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    val hv = Music.version.intValue
+    val sv = Spotify.version.intValue
+    val spOn = remember(sv) { Spotify.connected(ctx) }
+    var cards by remember { mutableStateOf<List<MixCard>>(emptyList()) }
     val covers = remember { mutableStateMapOf<String, ImageBitmap?>() }
     val picked = remember { mutableStateListOf<String>() }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var connecting by remember { mutableStateOf(false) }
     val active by Mix.active
     val mixIdx = Mix.index.intValue
 
-    LaunchedEffect(v) {
-        val h = withContext(Dispatchers.IO) { Music.history(ctx) }
-        // as do mix tocando primeiro, depois as que você mais ouve
-        val inMix = Mix.tracks.value.map { it.id }.toSet()
-        tracks = h.sortedWith(compareByDescending<Track> { it.id in inMix }.thenByDescending { it.plays * 3 + (it.last / 86_400_000L).toInt() })
-        withContext(Dispatchers.IO) { tracks.forEach { t -> if (!covers.containsKey(t.id)) covers[t.id] = Music.cover(ctx, t) } }
+    // carrega as músicas
+    LaunchedEffect(hv, sv) {
+        if (spOn) {
+            val cached = Spotify.cachedLiked(ctx)
+            cards = cached.map { MixCard(it.id, it.name, it.artist, sp = it) }
+            if (cached.isEmpty()) { busy = true; Spotify.refreshLiked(ctx); busy = false }
+        } else {
+            val h = withContext(Dispatchers.IO) { Music.history(ctx) }
+            val inMix = Mix.tracks.value.map { it.id }.toSet()
+            cards = h.sortedWith(compareByDescending<Track> { it.id in inMix }.thenByDescending { it.plays * 3 + (it.last / 86_400_000L).toInt() })
+                .map { MixCard(it.id, it.title, it.artist, track = it) }
+            withContext(Dispatchers.IO) { h.forEach { t -> if (!covers.containsKey(t.id)) covers[t.id] = Music.cover(ctx, t) } }
+        }
     }
+    // ao abrir com o Spotify ligado, atualiza as curtidas em segundo plano
+    LaunchedEffect(spOn) { if (spOn) Spotify.refreshLiked(ctx) }
 
-    val pager = rememberPagerState { tracks.size.coerceAtLeast(1) }
-    val centerT = tracks.getOrNull(pager.currentPage)
-    val centerCover = centerT?.let { covers[it.id] }
+    val pager = rememberPagerState { cards.size.coerceAtLeast(1) }
+    val center = cards.getOrNull(pager.currentPage)
     // a cor da tela vem da capa do meio
     var tint by remember { mutableStateOf(Color(0xFFB8651C)) }
-    LaunchedEffect(centerT?.id, centerCover) {
-        centerCover?.let { c -> tint = withContext(Dispatchers.Default) { runCatching { coverPalette(c.asAndroid())[0] }.getOrNull() } ?: tint }
+    var centerBmp by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(center?.id, covers[center?.id ?: ""]) {
+        val c = center ?: return@LaunchedEffect
+        val bmp = c.track?.let { covers[it.id] } ?: c.sp?.thumb?.takeIf { it.isNotBlank() }?.let { url ->
+            withContext(Dispatchers.IO) { runCatching { java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() }
+        }
+        centerBmp = bmp
+        bmp?.let { b -> tint = withContext(Dispatchers.Default) { runCatching { coverPalette(b.asAndroid())[0] }.getOrNull() } ?: tint }
     }
     val bgTint by animateColorAsState(tint, tween(700), label = "mixTint")
 
-    // quando o mix troca de música, o carrossel vai até ela
-    LaunchedEffect(active, mixIdx, tracks.size) {
+    // quando o mix (sem Spotify) troca de música, o carrossel vai até ela
+    LaunchedEffect(active, mixIdx, cards.size) {
+        if (spOn) return@LaunchedEffect
         val id = Mix.tracks.value.getOrNull(mixIdx)?.id ?: return@LaunchedEffect
-        val p = tracks.indexOfFirst { it.id == id }
+        val p = cards.indexOfFirst { it.id == id }
         if (active && p >= 0) pager.animateScrollToPage(p)
+    }
+
+    fun makeSpotifyMix(list: List<SpTrack>) {
+        busy = true
+        scope.launch { msg = Spotify.makeMix(ctx, list); busy = false; picked.clear() }
     }
 
     val screenW = LocalConfiguration.current.screenWidthDp.dp
@@ -137,8 +170,11 @@ fun MixView(media: MediaState, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // fundo: capa do meio bem desfocada + cor dela (como na referência)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bgTint.copy(alpha = 0.9f), bgTint.copy(alpha = 0.55f), Color(0xFF120A06)))))
-        centerCover?.let { Image(it, null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f }.blur(90.dp, BlurredEdgeTreatment.Unbounded)) }
+        val bgMod = Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f }.blur(90.dp, BlurredEdgeTreatment.Unbounded)
+        when {
+            center?.sp != null -> coil.compose.AsyncImage(center.sp.image, null, contentScale = ContentScale.Crop, modifier = bgMod)
+            centerBmp != null -> Image(centerBmp!!, null, contentScale = ContentScale.Crop, modifier = bgMod)
+        }
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), radius = 1400f)))
 
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = 110.dp)) {
@@ -148,16 +184,36 @@ fun MixView(media: MediaState, onClose: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("Mix", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (active) "Tocando · ${mixIdx + 1} de ${Mix.tracks.value.size}" else "Toque na capa do meio para pôr no mix",
+                        when {
+                            spOn -> "Suas curtidas · ${cards.size} músicas"
+                            active -> "Tocando · ${mixIdx + 1} de ${Mix.tracks.value.size}"
+                            else -> "Toque na capa do meio para pôr no mix"
+                        },
                         color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp,
                     )
+                }
+                Row(
+                    Modifier.clip(CircleShape).background(if (spOn) Color(0xFF1DB954) else Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape).clickable { connecting = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(if (spOn) Icons.Rounded.Check else Icons.Rounded.Link, null, tint = if (spOn) Color.Black else Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Spotify", color = if (spOn) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.weight(1f))
 
-            if (tracks.isEmpty()) {
-                Text("Escute umas músicas no Spotify (com o acesso a notificações ligado) e elas aparecem aqui para você misturar.",
-                    color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp))
+            if (cards.isEmpty()) {
+                Text(
+                    when {
+                        busy -> "Buscando suas músicas curtidas…"
+                        spOn -> "Não achei músicas curtidas. Curta umas no Spotify e volte aqui."
+                        else -> "Conecte o Spotify (botão lá em cima) para usar suas músicas curtidas, ou escute umas músicas e elas aparecem aqui."
+                    },
+                    color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp),
+                )
             } else {
                 // ---------- carrossel de capas de vidro ----------
                 HorizontalPager(
@@ -168,11 +224,11 @@ fun MixView(media: MediaState, onClose: () -> Unit) {
                     beyondViewportPageCount = 3,
                     modifier = Modifier.fillMaxWidth().height(330.dp),
                 ) { page ->
-                    val t = tracks[page]
+                    val t = cards[page]
                     val off = (pager.currentPage - page) + pager.currentPageOffsetFraction
                     val a = abs(off).coerceAtMost(3f)
-                    val inMix = t.id in picked || (active && Mix.tracks.value.any { it.id == t.id })
-                    val playingNow = active && Mix.tracks.value.getOrNull(mixIdx)?.id == t.id
+                    val inMix = t.id in picked || (!spOn && active && Mix.tracks.value.any { it.id == t.id })
+                    val playingNow = !spOn && active && Mix.tracks.value.getOrNull(mixIdx)?.id == t.id
                     Column(
                         Modifier.zIndex(10f - a).graphicsLayer {
                             val sc = 1f - 0.17f * a.coerceAtMost(1.6f)
@@ -194,7 +250,8 @@ fun MixView(media: MediaState, onClose: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A2A2C))) {
-                            covers[t.id]?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                            if (t.sp != null) coil.compose.AsyncImage(t.sp.image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            else covers[t.id]?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                                 ?: Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
                             if (inMix) Box(
                                 Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape)
@@ -214,15 +271,27 @@ fun MixView(media: MediaState, onClose: () -> Unit) {
                 Spacer(Modifier.height(18.dp))
                 // ---------- ações do mix ----------
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPill("Mix automático", Icons.Rounded.AutoAwesome, Modifier.weight(1f)) {
-                        val list = Mix.auto(ctx)
-                        picked.clear(); Mix.start(ctx, list)
+                    GlassPill(if (busy) "Montando…" else "Mix automático", Icons.Rounded.AutoAwesome, Modifier.weight(1f)) {
+                        if (busy) return@GlassPill
+                        if (spOn) {
+                            // 25 curtidas: mais das recentes, umas antigas, embaralhadas
+                            val liked = cards.mapNotNull { it.sp }
+                            val list = (liked.take(150).shuffled().take(18) + liked.drop(150).shuffled().take(7)).shuffled()
+                            makeSpotifyMix(list)
+                        } else { picked.clear(); Mix.start(ctx, Mix.auto(ctx)) }
                     }
-                    if (picked.isNotEmpty()) GlassPill("Tocar (${picked.size})", Icons.Rounded.PlayArrow, Modifier.weight(1f), strong = true) {
-                        val byId = tracks.associateBy { it.id }
-                        Mix.start(ctx, picked.mapNotNull { byId[it] }); picked.clear()
-                    } else if (active) GlassPill("Parar mix", Icons.Rounded.Stop, Modifier.weight(1f)) { Mix.stop(ctx) }
-                    else centerT?.let { t -> GlassPill("Tocar esta", Icons.Rounded.PlayArrow, Modifier.weight(1f)) { Music.play(ctx, t) } }
+                    if (picked.isNotEmpty()) GlassPill(if (spOn) "Criar mix (${picked.size})" else "Tocar (${picked.size})", Icons.Rounded.PlayArrow, Modifier.weight(1f), strong = true) {
+                        val byId = cards.associateBy { it.id }
+                        if (spOn) makeSpotifyMix(picked.mapNotNull { byId[it]?.sp })
+                        else { Mix.start(ctx, picked.mapNotNull { byId[it]?.track }); picked.clear() }
+                    } else if (!spOn && active) GlassPill("Parar mix", Icons.Rounded.Stop, Modifier.weight(1f)) { Mix.stop(ctx) }
+                    else center?.let { c -> GlassPill("Tocar esta", Icons.Rounded.PlayArrow, Modifier.weight(1f)) {
+                        c.sp?.let { Spotify.play(ctx, it) } ?: c.track?.let { Music.play(ctx, it) }
+                    } }
+                }
+                msg?.let { m ->
+                    Text(m, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp))
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -257,6 +326,56 @@ fun MixView(media: MediaState, onClose: () -> Unit) {
                         Box(Modifier.fillMaxWidth(prog).fillMaxHeight().background(Color.White))
                     }
                 }
+            }
+        }
+
+        if (connecting) SpotifyConnect(spOn) { connecting = false }
+    }
+}
+
+/** Janela para conectar o Spotify (passo a passo) ou desconectar. */
+@Composable
+private fun SpotifyConnect(connected: Boolean, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var id by remember { mutableStateOf(Spotify.clientId(ctx)) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF121213)).padding(20.dp)) {
+            Text(if (connected) "Spotify conectado" else "Conectar o Spotify", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            if (connected) {
+                Text("O Mix usa as suas Músicas Curtidas e cria a playlist \"${Spotify.PLAYLIST_NAME}\".", color = Hub.Muted, fontSize = 14.sp)
+                Spacer(Modifier.height(16.dp))
+                GlassPill("Desconectar", Icons.Rounded.LinkOff, Modifier.fillMaxWidth()) { Spotify.logout(ctx); onClose() }
+                return@Column
+            }
+            listOf(
+                "Toque em \"Abrir site\" e entre com a sua conta do Spotify.",
+                "Clique em \"Create app\". Nome: Galvas Hub. Em \"Redirect URI\" coloque: ${Spotify.REDIRECT}",
+                "Marque \"Web API\", aceite os termos e salve.",
+                "Copie o \"Client ID\" do app e cole aqui embaixo.",
+            ).forEachIndexed { i, t ->
+                Row(Modifier.padding(vertical = 4.dp)) {
+                    Text("${i + 1}", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.size(22.dp).clip(CircleShape).background(Color(0xFF1DB954)).wrapContentSize())
+                    Spacer(Modifier.width(10.dp))
+                    Text(t, color = Hub.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            GlassPill("Abrir site", Icons.Rounded.OpenInNew, Modifier.fillMaxWidth()) {
+                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://developer.spotify.com/dashboard"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                if (id.isEmpty()) Text("Cole o Client ID aqui", color = Hub.Faint, fontSize = 14.sp)
+                androidx.compose.foundation.text.BasicTextField(id, { id = it.trim() }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(12.dp))
+            GlassPill("Entrar no Spotify", Icons.Rounded.Login, Modifier.fillMaxWidth(), strong = true) {
+                if (id.length >= 20) { Spotify.login(ctx, id); onClose() }
             }
         }
     }

@@ -19,6 +19,8 @@ import java.time.LocalDate
 data class ChatMsg(val fromMe: Boolean, val text: String)
 
 class HubViewModel(app: Application) : AndroidViewModel(app) {
+    /** Pede para a aba Música abrir o Mix (depois do login do Spotify). */
+    val openMix = mutableStateOf(false)
     private val store = Store(app)
     val steps = StepTracker(app, store)
 
