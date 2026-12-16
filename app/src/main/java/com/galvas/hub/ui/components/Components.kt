@@ -1,5 +1,6 @@
 package com.galvas.hub.ui.components
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -418,4 +419,17 @@ fun SquareButton(icon: ImageVector, desc: String, bg: Color = Color.Black, tint:
 fun fmtTime(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+
+/**
+ * Repete [block] só enquanto o app está na tela. Quando você sai do app, a repetição para
+ * (antes ficava rodando escondida e gastava bateria).
+ */
+@Composable
+fun WhileVisible(key: Any? = Unit, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner, key) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED, block)
+    }
 }

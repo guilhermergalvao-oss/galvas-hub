@@ -43,12 +43,12 @@ fun FocusScreen(vm: HubViewModel, onBack: () -> Unit) {
     var warn by remember { mutableStateOf(false) }
     val active = end > now
 
-    LaunchedEffect(Unit) {
+    WhileVisible {
         while (true) {
             now = System.currentTimeMillis()
             val e = Focus.endAt(ctx)
             if (e != end) { end = e; today = Focus.today(ctx); vm.reload() }
-            delay(500)
+            delay(1000)
         }
     }
 

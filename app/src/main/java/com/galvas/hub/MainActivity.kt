@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
 object Tabs {
     const val HOME = 0; const val MUSIC = 1; const val TASKS = 2; const val HABITS = 3; const val VOICE = 4; const val MORE = 5
     const val GALLERY = 10; const val NAV = 11; const val MARKET = 12; const val VAULT = 13; const val DIAG = 14
-    const val AUTO = 15; const val PINTEREST = 16
+    const val AUTO = 15
     const val FOCUS = 17; const val EXPENSES = 18; const val DOCS = 19; const val ROUTINE = 20; const val COLLAGE = 21; const val CHALLENGES = 22; const val EXAM = 23; const val DIARY = 24
     val bar = listOf(HOME, MUSIC, TASKS, HABITS, VOICE, MORE)
 }

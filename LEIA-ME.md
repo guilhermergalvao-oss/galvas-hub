@@ -128,12 +128,6 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 - **Barra lateral > ícone de nota musical**: as capas num arco grande (estilo "People / Works"). Gire e toque na capa da frente
   para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu (precisa do "Acesso a notificações").
 
-## Tédio (tela inicial e barra lateral)
-- "Tédio!" chama um dos 658 bichos animados (pacote Duelyst) que passeia por cima de qualquer app (até 3 de uma vez).
-  Toque = pula e às vezes ataca, dois toques = fala, arrastar = carregar, segurar = vai embora (com animação).
-  Ele reage ao celular: reclama com bateria abaixo de 15%, dorme mais à noite e comemora quando você termina um desafio.
-  Por voz: "to com tédio". Precisa do serviço de Acessibilidade ligado.
-
 ## Desafios (aba Mais)
 - No fim de semana (ou todo dia, se marcar "férias"), quando você está em casa, chega um desafio rápido:
   físico, alongamento, leitura, mente, saúde, organizar, criativo ou estudo. Você escolhe nível, quantas vezes por dia,

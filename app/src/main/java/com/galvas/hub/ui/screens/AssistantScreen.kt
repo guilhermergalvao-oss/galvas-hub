@@ -55,8 +55,8 @@ fun AssistantScreen(vm: HubViewModel) {
     var aiOn by remember { mutableStateOf(com.galvas.hub.voice.Ai.hasKey(store)) }
     // último print anexado (vem do "Perguntar mais" do card de análise)
     var shotOn by remember { mutableStateOf(com.galvas.hub.system.ScreenTools.attached(ctx)) }
-    LaunchedEffect(Unit) {
-        while (true) { shotOn = com.galvas.hub.system.ScreenTools.attached(ctx); kotlinx.coroutines.delay(2000) }
+    WhileVisible {
+        while (true) { shotOn = com.galvas.hub.system.ScreenTools.attached(ctx); kotlinx.coroutines.delay(3000) }
     }
 
     // Fala, ou manda notificação se você não puder ouvir

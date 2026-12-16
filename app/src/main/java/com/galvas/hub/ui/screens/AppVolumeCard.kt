@@ -64,13 +64,13 @@ fun AppVolumeCard() {
 
     LaunchedEffect(Unit) { apps = loadApps(ctx) }
     // Atualiza sozinho: o serviço aprende os volumes enquanto você usa os apps
-    LaunchedEffect(Unit) {
+    WhileVisible {
         while (true) {
             serviceOn = AppVolume.isServiceOn(ctx)
             indep = AppVolume.independent(store)
             val fresh = AppVolume.load(store)
             if (fresh != volumes.toMap()) { volumes.clear(); volumes.putAll(fresh) }
-            delay(1500)
+            delay(3000)
         }
     }
 

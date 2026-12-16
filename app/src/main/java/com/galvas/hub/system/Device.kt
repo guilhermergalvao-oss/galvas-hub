@@ -1,5 +1,6 @@
 package com.galvas.hub.system
 
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.BroadcastReceiver
@@ -176,7 +177,8 @@ object MediaHub {
 fun rememberMedia(): MediaState {
     val ctx = LocalContext.current
     val st = remember { MediaState() }
-    LaunchedEffect(Unit) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
         val am = ctx.getSystemService(AudioManager::class.java)!!
         var lastKey = ""
         var art: ImageBitmap? = null
@@ -229,9 +231,10 @@ fun rememberMedia(): MediaState {
             } else {
                 st.now = null
             }
-            delay(500)
+            // tocando: 1x por segundo (barra de progresso); parado ou sem música: a cada 3 s
+            delay(if (st.now?.playing == true) 1000 else 3000)
         }
-    }
+    } }
     return st
 }
 

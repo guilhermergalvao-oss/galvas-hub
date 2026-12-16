@@ -211,8 +211,6 @@ object Challenges {
         s.saveHabits(habits)
         DesktopLink.dataVersion++
         ctx.getSystemService(NotificationManager::class.java)?.cancel(430)
-        // os bichinhos do Tédio que estiverem na tela comemoram
-        android.os.Handler(android.os.Looper.getMainLooper()).post { Pets.celebrate(listOf("Desafio feito!", "Boa, monstro!", "Mandou bem!").random()) }
     }
 
     /** Pausa do jogo: um desafio físico rápido (usa o seu nível). */

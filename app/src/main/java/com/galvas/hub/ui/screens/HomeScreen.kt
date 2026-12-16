@@ -46,7 +46,8 @@ private val PT = Locale("pt", "BR")
 @Composable
 fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (Int) -> Unit) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1000) } }
+    // só a data aparece: atualizar uma vez por minuto basta
+    WhileVisible { while (true) { now = LocalDateTime.now(); delay(60_000) } }
     LaunchedEffect(Unit) { vm.refreshWeather(); vm.refreshAgenda() }
     val calPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshAgenda() }
 
@@ -73,8 +74,6 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         // Versão nova? aparece logo no topo
         if (com.galvas.hub.system.Updater.available != null) item { UpdateCard() }
 
-        // Tédio: chama um bichinho do labirinto para passear na tela
-        item { TedioCard() }
 
         // Clima
         item { WeatherCard(vm) }

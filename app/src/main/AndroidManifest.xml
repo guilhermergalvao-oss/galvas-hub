@@ -41,7 +41,6 @@
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <queries>
-        <package android:name="com.spotify.music" />
         <!-- Para o comando "abrir <app>" -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

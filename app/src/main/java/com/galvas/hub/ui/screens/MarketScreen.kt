@@ -196,7 +196,7 @@ fun MarketScreen(onBack: () -> Unit) {
     var sel by remember { mutableStateOf(watch.firstOrNull() ?: "BTC") }
     var adding by remember { mutableStateOf("") }
 
-    LaunchedEffect(watch) {
+    WhileVisible(watch) {
         while (true) {
             val q = fetchQuotes(watch)
             if (q.isNotEmpty()) { quotes = q; error = false } else error = true

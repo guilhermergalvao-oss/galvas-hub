@@ -44,7 +44,10 @@ android {
         val galvas = signingConfigs.getByName("galvas")
         val hasKey = galvas.storeFile != null
         release {
-            isMinifyEnabled = false
+            // "enxugador": corta o código e os ícones que o app não usa (deixa o app bem menor e mais rápido)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasKey) signingConfig = galvas
         }
         debug {

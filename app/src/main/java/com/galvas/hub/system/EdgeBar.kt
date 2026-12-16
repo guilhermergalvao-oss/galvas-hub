@@ -318,8 +318,6 @@ private fun InfoPanel(ctx: Context, data: EdgeData, bg: Color, expanded: Mutable
             ctx.startActivity(Launch.listen(ctx))
         }
         EdgeButton(Icons.Rounded.PlayArrow, Hub.Green, Color.Black) { MediaHub.togglePlay(ctx) }
-        // Tédio: chama um bichinho do labirinto
-        EdgeButton(Icons.Rounded.SportsEsports, Hub.Purple, Color.White) { expanded.value = false; Pets.spawn(ctx) }
         // analisar a tela com a IA / só tirar print
         EdgeButton(Icons.Rounded.Visibility, Hub.Purple, Color.White) {
             expanded.value = false
