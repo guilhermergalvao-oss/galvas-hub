@@ -70,6 +70,10 @@ private fun Detail(f: File, close: () -> Unit, delete: () -> Unit, use: (Use, Li
     var next by remember { mutableStateOf(Use.Swap) }; var sure by remember { mutableStateOf(false) }
     val mine = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) use(next, listOf(it)) }
     val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(12)) { if (it.isNotEmpty()) use(Use.Like, it) }
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope(); var ready by remember { mutableStateOf<List<File>?>(null) }
+    val me = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Remake.MAX)) { l ->
+        if (l.isNotEmpty()) scope.launch { ready = Remake.files(ctx, f, l); if (ready == null) Toast.makeText(ctx, "Não consegui abrir uma das fotos.", Toast.LENGTH_LONG).show() }
+    }
     val same = Refs.recipe(f); val need = same?.let { com.galvas.cam.post.Templates.byId(it.template).photos } ?: 0
     BackHandler(onBack = close)
     fun pick(u: Use) { next = u; mine.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
@@ -79,14 +83,21 @@ private fun Detail(f: File, close: () -> Unit, delete: () -> Unit, use: (Use, Li
         Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (same != null) Action(CamIcons.Create, "Fazer igual com as minhas fotos", if (need == 1) "Escolha 1 foto sua" else "Escolha até $need fotos suas", true) { many.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             Action(CamIcons.Pose, "Copiar a pose", "Ela aparece apagada na câmera e você imita", same == null) { use(Use.Pose, emptyList()) }
-            if (same == null || same.scene) Action(CamIcons.Swap, "Me colocar no lugar", "A pessoa sai e a sua foto entra") { pick(Use.Swap) }
+            Action(CamIcons.Turbo, "Refazer comigo (com IA)", "Uma foto nova sua nesse estilo") { me.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            if (same == null || same.scene) Action(CamIcons.Swap, "Colar meu recorte", "Montagem: a pessoa sai e a sua foto entra") { pick(Use.Swap) }
             if (same == null || same.scene || same.template == "cabide") Action(CamIcons.Shirt, "Vestir este look", "Escolha uma foto sua de corpo inteiro") { pick(Use.Dress) }
             Action(CamIcons.Create, "Usar em um post", "Entra como foto na montagem") { use(Use.Post, emptyList()) }
         }
     }
+    ready?.let { files -> RemakeDialog({ ready = null }) { ready = null; Remake.open(ctx, files) } }
     if (sure) AlertDialog({ sure = false }, containerColor = Cam.Panel, title = { Text("Apagar esta referência?") }, text = { Text("Ela sai só do app. A foto da sua galeria continua lá.", color = Cam.Muted) },
         confirmButton = { TextButton({ sure = false; delete() }) { Text("Apagar", color = Cam.Red) } }, dismissButton = { TextButton({ sure = false }) { Text("Cancelar", color = Cam.Text) } })
 }
+
+@Composable
+fun RemakeDialog(close: () -> Unit, open: () -> Unit) = AlertDialog(close, containerColor = Cam.Panel, title = { Text("Pedido pronto") },
+    text = { Text("1. Toque em Abrir na IA e escolha o app, como o Gemini ou o ChatGPT.\n\n2. Se o texto não aparecer, segure no campo de escrever e toque em Colar.\n\n3. Envie. Quando a foto ficar pronta, salve e use em Criar post.\n\nSuas fotos e a referência vão para o app que você escolher. Use só fotos suas.", color = Cam.Muted, lineHeight = 21.sp) },
+    confirmButton = { TextButton(open) { Text("Abrir na IA", color = Cam.Red) } }, dismissButton = { TextButton(close) { Text("Cancelar", color = Cam.Text) } })
 
 @Composable
 private fun Action(icon: ImageVector, title: String, text: String, main: Boolean = false, click: () -> Unit) {

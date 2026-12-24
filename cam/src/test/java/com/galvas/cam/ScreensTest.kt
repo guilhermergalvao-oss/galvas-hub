@@ -110,8 +110,15 @@ class ScreensTest {
         ui.waitUntil(5000) { refs.items.size == n + 2 }; repeat(40) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(25) }; shot("referencias")
         ui.onAllNodesWithContentDescription("Referência")[0].performClick(); ui.waitForIdle(); shot("referencia")
         ui.onNodeWithText("Copiar a pose").assertHasClickAction(); ui.onNodeWithText("Vestir este look").assertExists()
+        ui.onNodeWithText("Refazer comigo (com IA)").assertHasClickAction()
+        val sent = kotlinx.coroutines.runBlocking { com.galvas.cam.refs.Remake.files(ui.activity, refs.items.first(), listOf(file(scenes[2].photo), file(scenes[3].photo))) }!!
+        assertEquals(listOf("eu_1.jpg", "eu_2.jpg", "referencia.jpg"), sent.map { it.name }); assertTrue(sent.all { it.length() > 1000 })
+        val send = com.galvas.cam.refs.Remake.intent(ui.activity, sent)
+        @Suppress("DEPRECATION") val uris = send.getParcelableArrayListExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)!!
+        assertEquals(3, uris.size); assertTrue(uris.all { it.scheme == "content" && ui.activity.contentResolver.openInputStream(it)!!.use { s -> s.read() } == 0xFF }); assertEquals(3, send.clipData!!.itemCount)
         val f = refs.items.first(); kotlinx.coroutines.runBlocking { refs.delete(ui.activity, f) }; assertFalse(f.exists())
     }
+    @Test fun pedidoParaIa() { show { com.galvas.cam.refs.RemakeDialog({}) {} }; ui.onNodeWithText("Abrir na IA").assertExists(); shot("pedido") }
     private fun runBlockingLoad() = kotlinx.coroutines.runBlocking { com.galvas.cam.refs.Refs.load(ui.activity); com.galvas.cam.refs.Refs.items.size }
 
     @Test fun inicioDoPost() { show { PostScreen(Studio(), emptyList(), {}) }; ui.waitForIdle(); shot("criar"); ui.onNodeWithText("Escolher fotos do celular").assertHasClickAction() }

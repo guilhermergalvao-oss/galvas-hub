@@ -14,7 +14,8 @@ App de câmera separado do Galvas Hub (os dois ficam instalados ao mesmo tempo).
 - **Referências** (Criar > Minhas referências): guarda fotos de inspiração. Tocando em uma:
   - *Fazer igual com as minhas fotos*: nas referências que já são montagens, abre o modelo igual com as suas fotos (tabela `recipes` em `Refs.kt`).
   - *Copiar a pose*: ela aparece apagada na câmera. Depois da foto, "Me colocar na referência".
-  - *Me colocar no lugar*: a pessoa sai e a sua foto entra na mesma posição e tamanho.
+  - *Refazer comigo (com IA)*: junta até 3 fotos suas, a referência e um pedido pronto e abre no app de IA que você escolher (Gemini, ChatGPT…). A IA cria uma foto nova sua naquele estilo. Aqui as fotos **saem do celular**. O pedido fica em `Remake.kt`.
+  - *Colar meu recorte*: sem IA na nuvem; a pessoa sai e a sua foto entra na mesma posição e tamanho.
   - *Vestir este look*: recorta as roupas e ajusta no seu corpo. É uma colagem, não uma foto real; dá para acertar cada peça com o dedo.
 
 Botão de volume tira a foto. Toque na tela para focar e arraste para cima/baixo para clarear/escurecer.
