@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Olheiro</title><link rel="stylesheet" href="app.css"></head><body>
+<main id="camera" class="tela on">
+  <header>
+    <button id="btTocha" aria-label="Lanterna" hidden><svg viewBox="0 0 24 24"><path d="M13 2L5 14h6l-1 8 9-13h-6z"/></svg></button>
+    <button id="btFantasma" aria-label="Foto fantasma"><svg viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10l-3-2-2 2-2-2-2 2-2-2zM10 10.500v1M14 10.500v1"/></svg></button>
+    <button id="btAuto" aria-label="Disparo automático"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9 2h6"/></svg></button>
+    <button id="btDicas" aria-label="Dicas na tela" class="lig"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M13.500 8H16v2.500M10.500 16H8v-2.500"/></svg></button>
+  </header>
+  <section id="visor">
+    <video id="video" playsinline muted autoplay></video>
+    <img id="fantasma" alt="" hidden>
+    <div id="clarao"></div>
+    <p id="semCam" hidden></p>
+    <div id="tempo" hidden></div>
+    <button id="zoom">1×</button>
+    <button id="bolha" aria-live="polite" aria-label="Dica" hidden><i id="anel"></i><span id="ico"></span></button>
+    <div id="legenda" hidden></div>
+  </section>
+  <nav id="modos"><button data-m="foto" class="on">Foto</button><button data-m="video">Vídeo</button></nav>
+  <footer>
+    <button id="btGaleria" aria-label="Galeria"></button>
+    <button id="disparo" aria-label="Tirar foto"><i></i></button>
+    <button id="btVirar" aria-label="Trocar câmera"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500L3 10M3 4.500V10h5.500M4 13a8 8 0 0 0 14.500 3.500L21 14M21 19.500V14h-5.500"/></svg></button>
+  </footer>
+</main>
+<main id="galeria" class="tela">
+  <header><button class="volta" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="gTit">Galeria</h1><button id="btImportar" aria-label="Trazer fotos do celular"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M4 19.500h16"/></svg></button></header>
+  <div id="filtros"></div><div id="grade"></div>
+  <button id="btMontar" class="cheio">Montar post</button>
+</main>
+<main id="ver" class="tela">
+  <header><button class="volta" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="vTit"></h1><button id="btApagar" aria-label="Apagar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg></button></header>
+  <div id="palco"></div><p id="motivo"></p>
+  <div class="acoes"><button id="btCel">Salvar no celular</button><button id="btPostar" class="cheio">Postar</button></div>
+</main>
+<main id="post" class="tela">
+  <header><button class="volta" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Montagem</h1><button id="btOutras" aria-label="Fazer outras"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500L3 10M3 4.500V10h5.500M4 13a8 8 0 0 0 14.500 3.500L21 14M21 19.500V14h-5.500"/></svg></button></header>
+  <div id="formatos"></div><div id="versoes"></div><div id="pontos"></div>
+  <div class="acoes"><button id="pCel">Salvar no celular</button><button id="pPostar" class="cheio">Postar</button></div>
+</main>
+<div id="proc" hidden><canvas id="pvid" hidden></canvas><b id="procT"></b><div class="barra"><i id="procB"></i></div><button id="procX" hidden>Ficar com o original</button></div>
+<dialog id="dlg"><p id="dlgT"></p><div id="dlgB"></div></dialog>
+<div id="aviso" role="status" hidden></div>
+<input type="file" id="arqs" accept="image/*" multiple hidden><input type="file" id="arq1" accept="image/*" hidden>
+<script type="module" src="js/app.js"></script></body></html>

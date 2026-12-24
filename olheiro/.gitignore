@@ -1,0 +1,4 @@
+chave.jks
+*.jks
+*.apk
+build/
