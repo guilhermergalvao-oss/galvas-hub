@@ -7,13 +7,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Bitmap
-import android.media.MediaMetadata
-import android.media.session.PlaybackState
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +97,7 @@ class DesktopService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundNow()
+        Music.start(this)
         if (!alive) start()
         return START_STICKY
     }
@@ -343,26 +340,15 @@ class DesktopService : Service() {
         }
 
         // música tocando
-        MediaHub.controller(this)?.let { c ->
-            val m = c.metadata
-            if (m != null) {
-                val title = m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
-                val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
-                val ps = c.playbackState
-                val playing = ps?.state == PlaybackState.STATE_PLAYING
-                var pos = ps?.position ?: 0L
-                if (playing && ps != null) pos += ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong()
-                val key = title + artist
-                if (key != artKey) {
-                    artKey = key
-                    artBytes = (m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART))?.let { bmp ->
-                        ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
-                    }
-                }
-                o.put("media", JSONObject().put("title", title).put("artist", artist).put("playing", playing)
-                    .put("pos", pos).put("dur", m.getLong(MediaMetadata.METADATA_KEY_DURATION))
-                    .put("art", if (artBytes != null) key.hashCode() else JSONObject.NULL))
+        Music.now.value?.let { m ->
+            val key = m.id
+            if (key != artKey || artBytes == null) {
+                artKey = key
+                artBytes = Music.coverFile(this, key).takeIf { it.exists() }?.let { f -> runCatching { f.readBytes() }.getOrNull() }
             }
+            o.put("media", JSONObject().put("title", m.title).put("artist", m.artist).put("playing", m.playing)
+                .put("pos", m.positionNow()).put("dur", m.durationMs)
+                .put("art", if (artBytes != null) key.hashCode() else JSONObject.NULL))
         }
         val am = getSystemService(android.media.AudioManager::class.java)
         if (am != null) {

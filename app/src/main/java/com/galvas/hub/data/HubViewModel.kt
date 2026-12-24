@@ -13,7 +13,9 @@ import com.galvas.hub.system.CalEvent
 import com.galvas.hub.system.StepTracker
 import com.galvas.hub.system.Weather
 import com.galvas.hub.system.fetchWeather
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 data class ChatMsg(val fromMe: Boolean, val text: String)
@@ -28,6 +30,10 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     val chat = mutableStateListOf<ChatMsg>()
 
     val keepScreenOn = mutableStateOf(store.getBool("keepOn", false))
+
+    /** Cards da tela inicial: ordem e quais aparecem. */
+    val home = mutableStateOf(HomeLayout.load(store))
+    fun setHome(h: HomeLayout) { home.value = h; h.save(store) }
 
     // Clima, agenda e alarme
     val weather = mutableStateOf<Weather?>(null)
@@ -51,10 +57,13 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshAgenda() {
-        val list = Agenda.load(getApplication())
-        events.clear()
-        events.addAll(list)
-        nextAlarm.value = Alarms.next(getApplication())
+        viewModelScope.launch {
+            // a leitura do calendário fica fora da tela, para o app não engasgar ao abrir
+            val list = withContext(Dispatchers.IO) { Agenda.load(getApplication()) }
+            events.clear()
+            events.addAll(list)
+            nextAlarm.value = Alarms.next(getApplication())
+        }
     }
     val stepGoal = 10_000
 
@@ -180,6 +189,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         tasks.clear(); tasks.addAll(store.loadTasks())
         notes.clear(); notes.addAll(store.loadNotes())
         habits.clear(); habits.addAll(store.loadHabits())
+        home.value = HomeLayout.load(store)
         changed()
         true
     } catch (e: Exception) {

@@ -192,6 +192,7 @@ class ReminderReceiver : BroadcastReceiver() {
         // Depois de disparar, ou quando o celular liga, agenda o próximo
         Reminders.schedule(ctx)
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) { Backup.schedule(ctx); Challenges.schedule(ctx) }
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Turbo.sync(ctx)
         // Celular ligou: volta a ficar pronto para abrir no notebook
         if (intent.action == Intent.ACTION_BOOT_COMPLETED && DesktopLink.enabled(ctx)) {
             runCatching { DesktopLink.setEnabled(ctx, true) }

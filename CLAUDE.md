@@ -66,7 +66,11 @@ A conta do GitHub dele é **guilhermergalvao-oss**. O app procura versões em `g
 ### 6. Permissões no celular (explique uma de cada vez, com calma)
 - Microfone, atividade física (passos), localização, calendário, fotos, notificações: aceitar quando o app pedir.
 - **Não** declarar serviço de Acessibilidade nem leitura de notificações no manifesto: o banco dele trava transferências e o Play Protect bloqueia a instalação.
-- **Acesso ao uso** → Galvas Hub (para o Diagnóstico mostrar os apps mais usados).
+  As funções da versão 16 usam no lugar: "Aparecer sobre outros apps" + "Acesso ao uso" (`system/HubService.kt`), captura de tela oficial (`ShotActivity.kt`)
+  e os avisos do Spotify (`system/MusicMix.kt`). O teste `LogicTest` falha se essas permissões voltarem.
+- **Extras**: Mais > Barra e extras > ligar e liberar os itens 1 e 2.
+- **Música**: no Spotify, Configurações > "Status de transmissão do dispositivo".
+- **Acesso ao uso** → Galvas Hub (para o Diagnóstico mostrar os apps mais usados e para os Extras).
 - **Não perturbe** → Galvas Hub (para os modos Silencioso/Foco).
 - IA (opcional): chave grátis em https://aistudio.google.com/apikey, colada no card "IA" da aba Assistente.
   Sugestão: usar um modelo "flash-lite" no campo de modelo, porque o limite grátis diário é maior.
@@ -78,10 +82,12 @@ Faça um resumo curto do que funcionou e do que ficou pendente, em português si
 - `app/src/main/java/com/galvas/hub/MainActivity.kt` — abas e navegação
 - `ui/screens/` — telas (Início, Música, Tarefas, Hábitos, Assistente, Galeria, Navegação…) e cards
 - `ui/components/Components.kt` — componentes visuais (vidro, anéis, pastas, barra de navegação)
-- `system/` — serviços: bateria/música, acessibilidade (barra lateral, volume por app, prints), notebook, atualizador, navegação, clima, agenda
+- `system/` — serviços: bateria/música, Extras (`HubService`: barra lateral, volume por app, prints), notebook, atualizador, navegação, clima, agenda
+- `data/HomeLayout.kt` + `ui/screens/HomeEditor.kt` — ordem e cards visíveis da tela inicial
+- `app/src/test/` — testes; com `HUB_SAIDA=<pasta>` o `ScreensTest` salva um retrato de cada tela
 - `voice/` — comandos de voz e IA (Gemini)
 - `ui/face/FlameCharacter.kt` — personagem de fogo da IA (o fogo mexe quando fala) e o pet da sequência; `AssistActivity.kt` (assistente por cima de outros apps)
-- `ui/screens/MarketScreen.kt`, `VaultScreen.kt`, `DiagnosticScreen.kt`, `AutoClickScreen.kt` (+ `system/AutoClick.kt`), `CollageScreen.kt`, `ChallengeScreen.kt` (+ GameBreak em `system/Challenges.kt`), `ExamScreen.kt` (+ `system/Exam.kt`), `DiaryScreen.kt`, `MoreScreen.kt` — telas da aba Mais
+- `ui/screens/MarketScreen.kt`, `VaultScreen.kt`, `DiagnosticScreen.kt`, `ExtrasScreen.kt`, `CollageScreen.kt`, `ChallengeScreen.kt` (+ GameBreak em `system/Challenges.kt`), `ExamScreen.kt` (+ `system/Exam.kt`), `DiaryScreen.kt`, `MoreScreen.kt` — telas da aba Mais
 - `system/WakePc.kt` — ligar o notebook (Wake-on-LAN) e papel de parede do notebook
 - `app/src/main/assets/desktop/index.html` — página que abre no notebook
 - `notebook/` — ajudante do Windows

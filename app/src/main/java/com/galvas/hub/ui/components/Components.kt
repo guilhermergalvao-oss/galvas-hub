@@ -2,6 +2,8 @@ package com.galvas.hub.ui.components
 
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -9,7 +11,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +26,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
@@ -76,6 +82,36 @@ fun HubBackground(accent: Color, content: @Composable BoxScope.() -> Unit) {
 
 // ===================== Card de vidro escuro =====================
 
+private val CardBrush = Brush.verticalGradient(listOf(Hub.CardTop, Hub.Card))
+private val CardEdge = Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x08FFFFFF)))
+
+/** O card "afunda" um pouquinho quando você toca. */
+fun Modifier.pressScale(source: MutableInteractionSource): Modifier = composed {
+    val down by source.collectIsPressedAsState()
+    val s by animateFloatAsState(if (down) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "press")
+    graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/** Entrada suave: os cards sobem e aparecem um depois do outro. */
+fun Modifier.riseIn(index: Int, play: Boolean): Modifier = if (!play) this else composed {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(380, delayMillis = index * 55, easing = FastOutSlowInEasing)) }
+    graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 28.dp.toPx() }
+}
+
+/** Cabeçalho das telas abertas pela aba "Mais". */
+@Composable
+fun SubHeader(small: String, big: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SquareButton(Icons.Rounded.ArrowBack, "Voltar") { onBack() }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Label(small)
+            Text(big, color = Hub.Text, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+        }
+    }
+}
+
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -85,20 +121,24 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(radius)
+    val shape = remember(radius) { RoundedCornerShape(radius) }
+    val touch = remember { MutableInteractionSource() }
     Column(
         modifier
+            .then(if (onClick != null) Modifier.pressScale(touch) else Modifier)
             .then(
-                if (glow != null) Modifier.drawBehind {
+                // o brilho é preparado uma vez só, não a cada quadro (rolagem mais leve)
+                if (glow != null) Modifier.drawWithCache {
                     val c = Offset(size.width * 0.25f, size.height * 0.9f)
                     val r = size.maxDimension * 0.85f
-                    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.30f), Color.Transparent), c, r), r, c)
+                    val brush = Brush.radialGradient(listOf(glow.copy(alpha = 0.30f), Color.Transparent), c, r)
+                    onDrawBehind { drawCircle(brush, r, c) }
                 } else Modifier
             )
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Hub.CardTop, Hub.Card)))
-            .border(1.dp, Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x08FFFFFF))), shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(CardBrush)
+            .border(1.dp, CardEdge, shape)
+            .then(if (onClick != null) Modifier.clickable(touch, LocalIndication.current, onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
     )

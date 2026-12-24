@@ -75,7 +75,7 @@ fun RoutineScreen(vm: HubViewModel, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Resumo da manhã", color = Hub.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Na primeira vez que você abre o Hub de manhã, o personagem aparece e fala clima, agenda, tarefas, sequência e gastos.",
+                        Text("Na primeira vez que você abre o Hub de manhã (ou desbloqueia o celular, com os Extras ligados), o personagem aparece e fala clima, agenda, tarefas, sequência e gastos.",
                             color = Hub.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                     Spacer(Modifier.width(10.dp))

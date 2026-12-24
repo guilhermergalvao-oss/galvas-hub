@@ -4,21 +4,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.os.BatteryManager
-import android.os.SystemClock
-import android.provider.Settings
-import android.service.notification.NotificationListenerService
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,18 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import java.text.Normalizer
-
-/** Serviço vazio: só existe para o Android liberar a leitura do que está tocando. */
-class MediaListener : NotificationListenerService() {
-    // com o acesso ligado: acompanha as músicas (histórico com capas)
-    override fun onListenerConnected() {
-        Music.start(this)
-    }
-}
 
 // ===================== Bateria =====================
 
@@ -119,31 +102,15 @@ fun coverPalette(b: android.graphics.Bitmap): List<androidx.compose.ui.graphics.
 }
 
 class MediaState {
-    var access by mutableStateOf(false)
     var now by mutableStateOf<NowPlaying?>(null)
+    /** Tem som saindo do celular agora (de qualquer app)? */
+    var active by mutableStateOf(false)
     var volume by mutableIntStateOf(0)
     var maxVolume by mutableIntStateOf(15)
 }
 
 object MediaHub {
-    fun hasAccess(ctx: Context) =
-        NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
-
-    fun openAccessSettings(ctx: Context) {
-        ctx.startActivity(
-            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
-
-    fun controller(ctx: Context): MediaController? = try {
-        val msm = ctx.getSystemService(MediaSessionManager::class.java)!!
-        val list = msm.getActiveSessions(ComponentName(ctx, MediaListener::class.java))
-        list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
-    } catch (e: SecurityException) {
-        null
-    }
-
-    // Botões de mídia funcionam mesmo sem a permissão de leitura.
+    // Botões de mídia: funcionam com qualquer player, sem permissão.
     private fun key(ctx: Context, code: Int) {
         val am = ctx.getSystemService(AudioManager::class.java)!!
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
@@ -155,7 +122,6 @@ object MediaHub {
     fun pause(ctx: Context) = key(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE)
     fun next(ctx: Context) = key(ctx, KeyEvent.KEYCODE_MEDIA_NEXT)
     fun previous(ctx: Context) = key(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-    fun seek(ctx: Context, ms: Long) { controller(ctx)?.transportControls?.seekTo(ms) }
 
     fun setVolume(ctx: Context, v: Int) {
         val am = ctx.getSystemService(AudioManager::class.java)!!
@@ -180,59 +146,30 @@ fun rememberMedia(): MediaState {
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
         val am = ctx.getSystemService(AudioManager::class.java)!!
-        var lastKey = ""
+        var artId = ""
+        var artVersion = -1
         var art: ImageBitmap? = null
         var palette: List<androidx.compose.ui.graphics.Color>? = null
-        var artTries = 0
+        var silent = 9 // até confirmar que tem som, considera parado
         while (true) {
             st.volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             st.maxVolume = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            st.access = MediaHub.hasAccess(ctx)
-            val c = if (st.access) MediaHub.controller(ctx) else null
-            val m = c?.metadata
-            if (c != null && m != null) {
-                val ps = c.playbackState
-                val title = m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
-                val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                    ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
-                val key = title + artist
-                if (key != lastKey) { lastKey = key; art = null; palette = null; artTries = 0 }
-                // o Spotify às vezes manda a capa um pouco depois do nome: continua tentando até achar
-                if (art == null && artTries < 40) {
-                    artTries++
-                    val bmp = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                        ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                        ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-                        ?: withContext(Dispatchers.IO) {
-                            val uri = m.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
-                                ?: m.getString(MediaMetadata.METADATA_KEY_ART_URI)
-                                ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
-                            uri?.let { u ->
-                                runCatching {
-                                    val input = if (u.startsWith("http")) java.net.URL(u).openStream()
-                                    else ctx.contentResolver.openInputStream(android.net.Uri.parse(u))
-                                    input?.use { android.graphics.BitmapFactory.decodeStream(it) }
-                                }.getOrNull()
-                            }
-                        }
-                    if (bmp != null) {
-                        art = bmp.asImageBitmap()
-                        palette = withContext(Dispatchers.Default) { runCatching { coverPalette(bmp) }.getOrNull() }
-                    }
+            st.active = am.isMusicActive
+            silent = if (st.active) 0 else silent + 1
+            val p = Music.now.value
+            if (p != null && p.id != artId) { artId = p.id; art = null; palette = null; artVersion = -1 }
+            // a capa chega um pouco depois do nome (vem da internet)
+            if (p != null && art == null && artVersion != Music.version.intValue) {
+                artVersion = Music.version.intValue
+                val bmp = withContext(Dispatchers.IO) { Music.coverBitmap(ctx, p.id) }
+                if (bmp != null) {
+                    palette = withContext(Dispatchers.Default) { runCatching { coverPalette(bmp) }.getOrNull() }
+                    art = bmp.asImageBitmap()
                 }
-                val playing = ps?.state == PlaybackState.STATE_PLAYING
-                var pos = ps?.position ?: 0L
-                if (playing && ps != null) {
-                    pos += ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong()
-                }
-                val dur = m.getLong(MediaMetadata.METADATA_KEY_DURATION)
-                if (dur > 0) pos = pos.coerceAtMost(dur)
-                st.now = NowPlaying(title, artist, art, dur, pos.coerceAtLeast(0), playing, palette)
-            } else {
-                st.now = null
             }
-            // tocando: 1x por segundo (barra de progresso); parado ou sem música: a cada 3 s
-            delay(if (st.now?.playing == true) 1000 else 3000)
+            // o player pode ter sido fechado sem avisar: sem som há alguns segundos = parado
+            st.now = p?.let { NowPlaying(it.title, it.artist, art, it.durationMs, it.positionNow(), it.playing && silent < 4, palette) }
+            delay(if (st.now?.playing == true) 1000 else 2000)
         }
     } }
     return st

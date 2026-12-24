@@ -3,6 +3,4 @@
     <string name="widget_desc">Passos, tarefas, hábitos e atalho de voz</string>
     <string name="shortcut_talk">Falar</string>
     <string name="tile_label">Falar com o Hub</string>
-    <string name="app_volume_label">Galvas Hub — Volume por app e barra lateral</string>
-    <string name="app_volume_desc">Troca o volume sozinho quando você muda de app, deixa players como o Spotify com volume próprio mostra a barra lateral do Galvas Hub e tira prints quando você pede (por voz ou botão) para salvar ou analisar com a IA. Nunca lê a tela sozinho.</string>
 </resources>

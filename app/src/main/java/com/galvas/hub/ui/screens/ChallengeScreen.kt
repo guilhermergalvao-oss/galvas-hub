@@ -188,6 +188,26 @@ fun ChallengeScreen(onBack: () -> Unit) {
             }
         }
 
+        // ---------- pausa do jogo ----------
+        item {
+            GlassCard(radius = 26.dp, padding = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("🎮 Pausa do jogo", color = Hub.Text, fontWeight = FontWeight.SemiBold)
+                        Text("Jogando muito tempo seguido no celular? Chega um desafio físico rápido. Vale todo dia.", color = Hub.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    GlowToggle(gbOn, { v -> save { s.putBool("gbOn", v) } })
+                }
+                if (gbOn) {
+                    Spacer(Modifier.height(8.dp))
+                    val opts = listOf(30, 45, 60, 90, 120)
+                    Stepper("Depois de", "${gbMin} min", { opts.lastOrNull { it < gbMin }?.let { v -> save { s.putLong("gbMin", v.toLong()) } } },
+                        { opts.firstOrNull { it > gbMin }?.let { v -> save { s.putLong("gbMin", v.toLong()) } } })
+                    if (!com.galvas.hub.system.Turbo.active(ctx) || !com.galvas.hub.system.Turbo.hasUsage(ctx)) Text("Para funcionar, ligue os Extras em Mais > Barra e extras.", color = Hub.Yellow, fontSize = 12.sp)
+                }
+            }
+        }
+
         // ---------- só em casa ----------
         item {
             GlassCard(radius = 26.dp, padding = 16.dp) {

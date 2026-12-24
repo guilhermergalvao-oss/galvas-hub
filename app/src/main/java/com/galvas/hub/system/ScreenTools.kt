@@ -44,26 +44,21 @@ import com.galvas.hub.ui.theme.Hub
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Prints e análise de tela. O print é tirado pelo serviço de Acessibilidade (Android 11+). */
+/** Prints e análise de tela. Usa a gravação de tela oficial do Android: ele sempre pergunta antes. */
 object ScreenTools {
     private const val SHOT_FILE = "ultimo_print.jpg"
 
-    fun supported() = Build.VERSION.SDK_INT >= 30
+    /** Pede para capturar a tela e salva na galeria, em Imagens/Galvas Hub. */
+    fun print(ctx: Context) = ask(ctx, false, null)
 
-    /** O serviço está ligado e pronto? */
-    fun ready(ctx: Context) = supported() && AppVolume.isServiceOn(ctx) && AppVolumeService.instance != null
+    /** Captura a tela e pede para a IA explicar. [question] vazio = análise geral. */
+    fun analyze(ctx: Context, question: String?) = ask(ctx, true, question)
 
-    /** Tira um print (depois de [delayMs]) e salva na galeria, em Imagens/Galvas Hub. */
-    fun print(delayMs: Long = 0): Boolean {
-        val s = AppVolumeService.instance ?: return false
-        s.doPrint(delayMs); return true
-    }
-
-    /** Tira um print e pede para a IA analisar. [question] vazio = análise geral. */
-    fun analyze(question: String?, delayMs: Long = 0): Boolean {
-        val s = AppVolumeService.instance ?: return false
-        s.doAnalyze(question, delayMs); return true
-    }
+    private fun ask(ctx: Context, analyze: Boolean, question: String?) = ctx.startActivity(
+        android.content.Intent(ctx, com.galvas.hub.ShotActivity::class.java)
+            .putExtra("analyze", analyze).putExtra("question", question)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
+    )
 
     fun save(ctx: Context, bmp: Bitmap): Uri? = try {
         val name = "Print_GalvasHub_${System.currentTimeMillis()}.png"
@@ -133,6 +128,7 @@ class AnswerOverlay(private val ctx: Context) {
     private val thumb = mutableStateOf<ImageBitmap?>(null)
     var onAskMore: () -> Unit = {}
     var onSave: () -> Unit = {}
+    var onClosed: () -> Unit = {}
 
     fun showLoading(shot: Bitmap?) {
         thumb.value = shot?.let { Bitmap.createScaledBitmap(it, it.width / 6, it.height / 6, true).asImageBitmap() }
@@ -155,12 +151,12 @@ class AnswerOverlay(private val ctx: Context) {
         val v = ComposeView(ctx).apply {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
-            setContent { AnswerCard(text.value, loading.value, thumb.value, onClose = { hide() }, onAsk = { hide(); onAskMore() }, onSave = onSave) }
+            setContent { AnswerCard(text.value, loading.value, thumb.value, onClose = { hide(); onClosed() }, onAsk = { hide(); onAskMore(); onClosed() }, onSave = onSave) }
         }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.BOTTOM }

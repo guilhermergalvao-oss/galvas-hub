@@ -30,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import com.galvas.hub.data.Store
 import com.galvas.hub.system.AppVolume
+import com.galvas.hub.system.Turbo
 import com.galvas.hub.system.norm
 import com.galvas.hub.ui.components.*
 import com.galvas.hub.ui.theme.Hub
@@ -52,11 +53,11 @@ suspend fun loadApps(ctx: android.content.Context): List<AppItem> = withContext(
 }
 
 @Composable
-fun AppVolumeCard() {
+fun AppVolumeCard(openExtras: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     val volumes = remember { mutableStateMapOf<String, Int>().apply { putAll(AppVolume.load(store)) } }
-    var serviceOn by remember { mutableStateOf(AppVolume.isServiceOn(ctx)) }
+    var serviceOn by remember { mutableStateOf((Turbo.active(ctx) && Turbo.hasUsage(ctx))) }
     var enabled by remember { mutableStateOf(store.getBool("avOn", true)) }
     var apps by remember { mutableStateOf<List<AppItem>>(emptyList()) }
     var picking by remember { mutableStateOf(false) }
@@ -66,7 +67,7 @@ fun AppVolumeCard() {
     // Atualiza sozinho: o serviço aprende os volumes enquanto você usa os apps
     WhileVisible {
         while (true) {
-            serviceOn = AppVolume.isServiceOn(ctx)
+            serviceOn = (Turbo.active(ctx) && Turbo.hasUsage(ctx))
             indep = AppVolume.independent(store)
             val fresh = AppVolume.load(store)
             if (fresh != volumes.toMap()) { volumes.clear(); volumes.putAll(fresh) }
@@ -82,7 +83,7 @@ fun AppVolumeCard() {
                 Label("Volume por app", Hub.Text)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (!serviceOn) "Precisa ser ativado na Acessibilidade" else if (enabled) "Ativo · aprende quando você ajusta" else "Pausado",
+                    if (!serviceOn) "Precisa dos extras ligados" else if (enabled) "Ativo · aprende quando você ajusta" else "Pausado",
                     color = Hub.Muted, fontSize = 12.sp,
                 )
             }
@@ -91,13 +92,9 @@ fun AppVolumeCard() {
 
         if (!serviceOn) {
             Spacer(Modifier.height(12.dp))
-            Text(
-                "Abra Acessibilidade > Apps instalados > \"Galvas Hub — Volume por app\" e ligue. " +
-                    "Ele só percebe qual app está aberto; não lê nada da tela.",
-                color = Hub.Text, fontSize = 14.sp, lineHeight = 20.sp,
-            )
+            Text("Cada app com o seu volume: o Hub troca sozinho quando você muda de app.", color = Hub.Text, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            PillButton("Abrir Acessibilidade", Hub.Green, Color.Black) { AppVolume.openSettings(ctx) }
+            PillButton("Ligar os extras", Hub.Green, Color.Black, Modifier.fillMaxWidth()) { openExtras() }
         }
 
         Spacer(Modifier.height(14.dp))

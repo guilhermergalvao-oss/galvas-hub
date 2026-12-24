@@ -1,9 +1,8 @@
 # Galvas Hub — como instalar no celular
 
-> **Versão compatível com banco.** O app não usa mais Acessibilidade nem leitura de notificações, porque elas faziam
-> o banco travar transferências e o Play Protect bloquear a instalação. Por isso saíram: barra lateral, volume por app,
-> prints e análise da tela, auto clique, pausa do jogo e capa/nome da música. O que este texto fala dessas funções
-> vale só até a versão 16.
+> **Compatível com banco.** O app não usa Acessibilidade nem leitura de notificações, porque elas faziam o banco travar
+> transferências e o Play Protect bloquear a instalação. As funções da versão 16 voltaram por outro caminho, em
+> **Mais > Barra e extras**. A única que não volta é o auto clique, que só existe com Acessibilidade.
 
 ## 1. Abrir no computador
 1. Instale o **Android Studio** (versão Ladybug ou mais nova): https://developer.android.com/studio
@@ -21,7 +20,11 @@ Para gerar um APK solto: **Build > Build App Bundle(s) / APK(s) > Build APK(s)**
 
 ## 3. Primeira vez no app
 - Aceite as permissões de **microfone**, **atividade física** (passos), **localização** (clima) e **calendário** (agenda).
-- Na aba **Música**, toque em **Permitir acesso** e ligue o Galvas Hub em "Acesso a notificações" para ver capa, nome e tempo da música.
+- Na aba **Música**, siga os passos para ligar os avisos do Spotify e ver capa, nome e tempo da música.
+
+## Arrumar a tela inicial
+- Toque no botão de ajustes, no canto de cima da tela inicial. Arraste pelas barrinhas para mudar a ordem e toque no olho
+  para esconder um card. "Voltar ao padrão" desfaz tudo. A sua arrumação também vai no backup.
 
 ## Usar sem abrir o app
 - **Widget:** segure numa área vazia da tela inicial > Widgets > Galvas Hub. Mostra passos, tarefas e hábitos e tem botões de tocar/pausar e de microfone.
@@ -33,19 +36,18 @@ Para gerar um APK solto: **Build > Build App Bundle(s) / APK(s) > Build APK(s)**
 - **Backup:** no fim da tela inicial, "Exportar" salva um arquivo .json; "Importar" restaura em outro celular.
 - **Lembrete:** na aba Hábitos, card "Lembrete diário" (padrão 20:00). Só avisa se faltar algum hábito do dia.
 
-## Volume por app e barra lateral
-Ative uma vez em Acessibilidade > Apps instalados > "Galvas Hub — Volume por app e barra lateral".
-- Aba Música, card "Volume por app": adicione os apps e defina o volume de cada um.
-  Quando você troca de app, o volume muda sozinho; se ajustar dentro de um app, ele aprende.
-- Players que liberam o áudio para equalizadores (Spotify, YouTube Music, Deezer, Samsung Music…)
-  aparecem com "♪ som independente": mantêm o volume deles mesmo tocando no fundo.
-  No Spotify, se não aparecer o ♪: Configurações do Spotify > Reprodução > Equalizador (só abrir uma vez já ajuda).
-- Barra lateral: alcinha na borda direita, por cima de qualquer app. Toque ou puxe para abrir;
-  liga/desliga no card "Barra lateral" da tela inicial.
+## Barra e extras (aba Mais)
+Ligue a chave e libere as duas permissões que aparecem ali: "Aparecer sobre outros apps" e "Acesso ao uso".
+- **Barra lateral**: alcinha na borda direita, por cima de qualquer app. Toque ou puxe para abrir.
+- **Banco**: a barra some sozinha quando você abre um app de banco. Dá para escolher outros apps também.
+  Se o banco reclamar mesmo assim, desligue a chave (ou toque em "Desligar os extras" no aviso fixo do Hub).
+- **Volume por app** (fica na aba Música): adicione os apps e defina o volume de cada um. Quando você troca de app, o volume muda
+  em cerca de 1 segundo; se ajustar dentro de um app, ele aprende. Players como o Spotify podem ganhar "♪ som independente".
+  Se o ♪ não aparecer: Configurações do Spotify > Reprodução > Equalizador (só abrir uma vez já ajuda).
 Se o Android disser "configuração restrita": Configurações > Apps > Galvas Hub > ⋮ (canto de cima) > "Permitir configurações restritas".
 
 ## Barra lateral: transparência e roda de apps
-- No card "Barra lateral" (tela inicial): ajuste a transparência e escolha os apps da roda.
+- No card "Barra lateral" (em Mais > Barra e extras): ajuste a transparência e escolha os apps da roda.
 - Na barra aberta, o botão de cima alterna entre a **roda de apps** e o **painel** (anéis + botões).
 - Roda: arraste para cima/baixo para girar; toque no ícone ou no nome do app da frente para abrir.
 
@@ -73,8 +75,8 @@ Card no estilo da referência: distância até a próxima curva, seta, etiqueta 
 e ao lado a barra da viagem com horário de chegada, minutos e km restantes. Tem aviso por voz e recalcula se sair da rota.
 Não tem mapa desenhado (só o card) e o servidor de rotas é público, para uso leve — perfeito para uso pessoal.
 
-## Analisar a tela e tirar prints (Android 11+)
-Usa a mesma Acessibilidade da barra lateral + a IA ligada (para analisar).
+## Analisar a tela e tirar prints
+O Android sempre pergunta antes de capturar: toque em Iniciar. Para analisar, a IA precisa estar ligada.
 - Por voz no assistente: "analisa minha tela", "o que é esse erro na tela?", "tira um print".
   O app sai da frente, tira o print do que estava aberto e mostra a resposta num card por cima.
 - Por botão: na barra lateral (painel), olho roxo = analisar; ícone de print = só salvar.
@@ -120,8 +122,6 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
   Dá para adicionar/tirar ativos e informar quanto você tem para ver o saldo. Cotações da CoinGecko e Yahoo Finance.
 - **Cofre**: metas em forma de cartões de carteira. Só registra o que você guardou (o dinheiro fica no seu banco); tem botão para abrir o app do banco.
 - **Diagnóstico**: RAM, armazenamento, temperatura, economia de energia, apps mais usados e dicas do que está deixando o celular lento.
-- **Auto clique e macros**: mira arrastável que clica sozinha no intervalo escolhido; macros com passos (abrir app, esperar, tocar, arrastar, voltar…).
-  Usa o serviço de acessibilidade do Galvas Hub. Um botão "Parar" aparece no topo enquanto roda.
 
 ## Notebook: ligar pelo celular e papel de parede
 - Card **Notebook** > **Ligar notebook**: manda o "pacote mágico" pela rede de casa. Funciona com o notebook em suspensão/hibernação
@@ -131,7 +131,8 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
 
 ## Música: roda de capas
 - **Barra lateral > ícone de nota musical**: as capas num arco grande (estilo "People / Works"). Gire e toque na capa da frente
-  para tocar. Mostra a fila do Spotify ou, sem fila, as que você mais ouviu (precisa do "Acesso a notificações").
+  para tocar. Mostra as últimas que você ouviu (precisa dos avisos do Spotify ligados; a aba Música ensina).
+- A capa vem da internet: do Spotify ou, se não achar, do catálogo da Apple (só o nome da música é enviado).
 
 ## Desafios (aba Mais)
 - No fim de semana (ou todo dia, se marcar "férias"), quando você está em casa, chega um desafio rápido:
@@ -139,6 +140,7 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
   horário e tipos. "Feito ✓" conta no hábito "Desafios" (sequência). "Estou em casa agora" salva a casa.
 - **Caça ao tesouro**: "ache e fotografe" (ex.: algo vermelho + uma colher). Toque em "Tirar foto" e a IA confere.
 - **Pausa do jogo**: jogando no celular por 60 min seguidos (dá para mudar para 30 a 120), chega um desafio físico. Vale todo dia.
+  Precisa dos extras ligados.
 
 ## Modo prova (aba Mais)
 - No Leitor de documentos, mande a apostila e toque em "📝 Modo prova": a IA cria umas 25 perguntas de múltipla escolha.
@@ -163,7 +165,7 @@ Na aba Assistente: "Falar", "Auto" (fala, mas no silencioso/vibrar manda notific
   e ligação com o Cofre. Por voz: "quanto gastei".
 - **Leitor de documentos**: foto das páginas (ou PDF até 15 MB) e a IA resume, explica, cria perguntas de prova ou responde dúvidas.
 - **Resumo da manhã**: no primeiro desbloqueio da manhã (5h–11h, ajustável) o personagem fala clima, agenda, tarefas, sequência e gastos.
-  Precisa do serviço de Acessibilidade ligado. Por voz: "resumo do dia".
+  Sem os extras ligados, ele fala quando você abre o Hub de manhã. Por voz: "resumo do dia".
 - **Backup automático**: todo dia salva `Downloads/GalvasHub/galvas-hub-backup.json` (tudo, menos senhas/tokens).
   Opcional: também num repositório privado do GitHub com um token. Para restaurar: card Backup > Importar.
 

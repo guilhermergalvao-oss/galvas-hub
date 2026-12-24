@@ -42,9 +42,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun MusicScreen(media: MediaState) {
+fun MusicScreen(media: MediaState, openExtras: () -> Unit) {
     val ctx = LocalContext.current
     val np = media.now
+    val playing = np?.playing ?: media.active
+    // aparece até o Spotify mandar o primeiro aviso
+    val setup = np == null && remember(com.galvas.hub.system.Music.version.intValue) { !com.galvas.hub.system.Music.seen(ctx) }
     // a aba inteira pega as cores da capa que está tocando
     val accent by animateColorAsState(np?.palette?.get(0) ?: Hub.Green, tween(900), label = "accent")
     val deep by animateColorAsState(np?.palette?.get(1) ?: Hub.Bg, tween(900), label = "deep")
@@ -75,10 +78,12 @@ fun MusicScreen(media: MediaState) {
     ) {
         item { ScreenTitle("Player", "Música") }
 
-        // Capa grande com legenda de vidro
+        if (setup) item { SpotifySetup() }
+
+        // Capa grande (menor enquanto não tem capa, para os botões ficarem à mão)
         item {
             Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(34.dp)).background(Color(0xFF151517)),
+                Modifier.fillMaxWidth().aspectRatio(if (np?.art != null) 1f else 1.9f).clip(RoundedCornerShape(34.dp)).background(Color(0xFF151517)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (np?.art != null) {
@@ -114,6 +119,18 @@ fun MusicScreen(media: MediaState) {
             }
         }
 
+        // Tempo da música
+        if (np != null && np.durationMs > 0) item {
+            Column {
+                ProgressLine(np.positionMs / np.durationMs.toFloat(), accent)
+                Row(Modifier.fillMaxWidth()) {
+                    Text(fmtTime(np.positionMs), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(fmtTime(np.durationMs), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
+                }
+            }
+        }
+
         // Controles em pílula branca
         item {
             Row(
@@ -129,7 +146,7 @@ fun MusicScreen(media: MediaState) {
                         Modifier.size(54.dp).clip(CircleShape).background(Color.Black).clickable { MediaHub.togglePlay(ctx) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Tocar/pausar", tint = Color.White, modifier = Modifier.size(30.dp))
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Tocar/pausar", tint = Color.White, modifier = Modifier.size(30.dp))
                     }
                     CtrlIcon(Icons.Rounded.SkipNext, "Próxima", Color.Black) { MediaHub.next(ctx) }
                 }
@@ -138,7 +155,66 @@ fun MusicScreen(media: MediaState) {
 
         // Volume em bolinhas
         item { VolumeCard(media, accent) }
+
+        // Últimas músicas (toque para ouvir de novo)
+        item { RecentSongs() }
+
+        // Volume diferente para cada app
+        item { AppVolumeCard(openExtras) }
     }
+    }
+}
+
+/** Ensina a ligar os avisos do Spotify (não é permissão do Android, então não incomoda o banco). */
+@Composable
+private fun SpotifySetup() {
+    val ctx = LocalContext.current
+    GlassCard(radius = 30.dp, glow = Hub.Green) {
+        Text("Mostrar a capa e o nome da música", color = Hub.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        listOf(
+            "Abra o Spotify e toque na sua foto, no canto de cima",
+            "Toque em Configurações e privacidade",
+            "Procure \"Status de transmissão do dispositivo\" e ligue",
+            "Toque uma música e volte aqui",
+        ).forEachIndexed { i, t ->
+            Row(Modifier.padding(vertical = 4.dp)) {
+                Text("${i + 1}", color = Hub.Green, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.width(22.dp))
+                Text(t, color = Hub.Text, fontSize = 15.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        PillButton("Abrir o Spotify", Hub.Green, Color.Black, Modifier.fillMaxWidth()) { com.galvas.hub.system.Music.openSpotify(ctx) }
+        Spacer(Modifier.height(8.dp))
+        Text("Funciona com o Spotify. Os botões abaixo controlam qualquer player.", color = Hub.Muted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun RecentSongs() {
+    val ctx = LocalContext.current
+    val music = com.galvas.hub.system.Music
+    val v = music.version.intValue
+    val list by produceState(emptyList<com.galvas.hub.system.MusicItem>(), v) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { music.wheelItems(ctx).take(15) }
+    }
+    if (list.isEmpty()) return
+    Column {
+        Label("Ouvidas há pouco")
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            list.forEach { m ->
+                Column(Modifier.width(104.dp).clip(RoundedCornerShape(16.dp)).clickable { music.play(ctx, m) }) {
+                    Box(Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF222224)), contentAlignment = Alignment.Center) {
+                        if (m.art != null) Image(m.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else Icon(Icons.Rounded.MusicNote, null, tint = Hub.Muted)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(m.title, color = Hub.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(m.artist, color = Hub.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 

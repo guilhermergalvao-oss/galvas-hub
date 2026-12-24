@@ -338,9 +338,9 @@ fun BackupCard(vm: HubViewModel) {
 fun PillButton(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier.clip(CircleShape).background(bg).border(1.dp, Color(0x1FFFFFFF), CircleShape)
-            .clickable(onClick = onClick).padding(vertical = 12.dp),
+            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+    ) { Text(text, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1) }
 }
 
 // ===================== Lembrete de hábitos =====================
@@ -377,15 +377,11 @@ fun EdgeBarCard() {
     val store = remember { com.galvas.hub.data.Store(ctx) }
     var on by remember { mutableStateOf(store.getBool("edgeOn", true)) }
     var opacity by remember { mutableStateOf(store.getLong("edgeAlpha", 60).toInt()) }
-    var serviceOn by remember { mutableStateOf(com.galvas.hub.system.AppVolume.isServiceOn(ctx)) }
     var wheel by remember { mutableStateOf(com.galvas.hub.system.Wheel.pkgs(store)) }
     var apps by remember { mutableStateOf<List<AppItem>>(emptyList()) }
     var picking by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { apps = loadApps(ctx) }
-    WhileVisible {
-        while (true) { serviceOn = com.galvas.hub.system.AppVolume.isServiceOn(ctx); kotlinx.coroutines.delay(3000) }
-    }
     fun saveWheel(list: List<String>) { wheel = list; com.galvas.hub.system.Wheel.save(store, list) }
 
     GlassCard(radius = 28.dp) {
@@ -394,21 +390,12 @@ fun EdgeBarCard() {
                 Label("Barra lateral")
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    when {
-                        !serviceOn -> "Ative em Acessibilidade para aparecer em cima dos outros apps"
-                        on -> "Alcinha na borda direita · toque ou puxe"
-                        else -> "Desligada"
-                    },
+                    if (on) "Alcinha na borda direita · toque ou puxe" else "Desligada",
                     color = Hub.Text, fontSize = 14.sp,
                 )
             }
-            if (serviceOn) GlowToggle(on, { on = it; store.putBool("edgeOn", it) })
+            GlowToggle(on, { on = it; store.putBool("edgeOn", it) })
         }
-        if (!serviceOn) {
-            Spacer(Modifier.height(12.dp))
-            PillButton("Abrir Acessibilidade", Color.White, Color.Black) { com.galvas.hub.system.AppVolume.openSettings(ctx) }
-        }
-
         // Transparência
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -450,8 +437,9 @@ fun EdgeBarCard() {
         Label("Apps da roda (gire a barra para escolher)")
         Spacer(Modifier.height(10.dp))
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(wheel.size) { i ->
-                val pkg = wheel[i]
+            val shown = wheel.filter { p -> apps.isEmpty() || apps.any { it.pkg == p } } // só os instalados
+            items(shown.size) { i ->
+                val pkg = shown[i]
                 val app = apps.firstOrNull { it.pkg == pkg }
                 if (app != null || apps.isEmpty()) {
                     Box {

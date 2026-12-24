@@ -142,7 +142,7 @@ class EdgeBar(private val ctx: Context) {
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
@@ -230,7 +230,7 @@ object Wheel {
 // ===================== Conteúdo da barra =====================
 
 @Composable
-private fun EdgeContent(ctx: Context, expanded: MutableState<Boolean>) {
+internal fun EdgeContent(ctx: Context, expanded: MutableState<Boolean>) {
     val store = remember { Store(ctx) }
     var data by remember { mutableStateOf(readEdgeData(ctx)) }
     var apps by remember { mutableStateOf<List<WheelApp>>(emptyList()) }
@@ -321,11 +321,11 @@ private fun InfoPanel(ctx: Context, data: EdgeData, bg: Color, expanded: Mutable
         // analisar a tela com a IA / só tirar print
         EdgeButton(Icons.Rounded.Visibility, Hub.Purple, Color.White) {
             expanded.value = false
-            ScreenTools.analyze(null, 250)
+            ScreenTools.analyze(ctx, null)
         }
         EdgeButton(Icons.Rounded.Screenshot, Color(0xFF2A2A2C), Color.White) {
             expanded.value = false
-            ScreenTools.print(250)
+            ScreenTools.print(ctx)
         }
         EdgeButton(Icons.Rounded.Settings, Color(0xFF2A2A2C), Color.White) {
             expanded.value = false
@@ -443,7 +443,7 @@ private fun AppWheel(apps: List<WheelApp>, bg: Color, onLaunch: (String) -> Unit
 /**
  * Roda de músicas (referência "People / Works"): as capas ficam num arco grande saindo da borda.
  * Gire para cima/baixo; a capa da frente fica grande com o nome. Toque nela para tocar.
- * Mostra a fila do player (Spotify) ou, sem fila, as músicas que você mais ouviu.
+ * Mostra as últimas músicas que você ouviu.
  */
 @Composable
 private fun MusicArc(ctx: Context, bg: Color) {
@@ -463,7 +463,7 @@ private fun MusicArc(ctx: Context, bg: Color) {
     if (items.isEmpty()) {
         Box(Modifier.size(190.dp, 130.dp).clip(SideTabShape()).background(bg).padding(18.dp), contentAlignment = Alignment.Center) {
             Text(
-                if (!loaded) "Carregando…" else if (!MediaHub.hasAccess(ctx)) "Ligue o acesso a notificações do Galvas Hub para ver suas músicas"
+                if (!loaded) "Carregando…" else if (!Music.seen(ctx)) "Ligue os avisos do Spotify na aba Música para ver suas músicas"
                 else "Toque umas músicas no Spotify que elas aparecem aqui",
                 color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center,
             )

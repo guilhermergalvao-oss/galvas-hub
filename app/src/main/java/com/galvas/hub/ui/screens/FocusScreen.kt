@@ -125,7 +125,7 @@ fun FocusScreen(vm: HubViewModel, onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Enquanto o foco roda: o celular fica em Não perturbe e, quando o tempo acaba, " +
+                    "Enquanto o foco roda: o celular fica em Não perturbe, as redes sociais somem da barra lateral e, quando o tempo acaba, " +
                         "ele marca o hábito \"Foco\" e conta na sua sequência. Também dá para falar: \"modo foco de 50 minutos\".",
                     color = Hub.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                 )

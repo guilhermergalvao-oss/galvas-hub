@@ -7,6 +7,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.galvas.hub.Tabs
 import com.galvas.hub.data.HubViewModel
 import com.galvas.hub.system.BatteryInfo
 import com.galvas.hub.system.MediaHub
@@ -51,84 +54,79 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
     LaunchedEffect(Unit) { vm.refreshWeather(); vm.refreshAgenda() }
     val calPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshAgenda() }
 
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing) {
+        androidx.activity.compose.BackHandler { editing = false }
+        HomeEditor(vm.home, vm::setHome) { editing = false }
+        return
+    }
+    // a entrada animada roda só na primeira vez que o app abre
+    val intro = remember { !introDone }
+    LaunchedEffect(Unit) { introDone = true }
+    val update = com.galvas.hub.system.Updater.available != null
+    val cards = vm.home.value.visible
+
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Cabeçalho: data + saudação
-        item {
-            Row(verticalAlignment = Alignment.Bottom) {
+        // Cabeçalho: data + saudação + arrumar
+        item(key = "topo") {
+            Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         now.format(DateTimeFormatter.ofPattern("EEE d MMM", PT)).replace(".", "").uppercase(),
                         color = Hub.Text.copy(alpha = 0.9f), fontSize = 14.sp, fontFamily = Mono, letterSpacing = 2.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text("Olá, $OWNER", color = Hub.Text, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+                    val hi = when (now.hour) { in 5..11 -> "Bom dia"; in 12..17 -> "Boa tarde"; else -> "Boa noite" }
+                    Text("$hi, $OWNER", color = Hub.Text, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp, maxLines = 1)
                 }
+                SquareButton(Icons.Rounded.Tune, "Arrumar a tela inicial") { editing = true }
             }
         }
-
         // Versão nova? aparece logo no topo
-        if (com.galvas.hub.system.Updater.available != null) item { UpdateCard() }
+        if (update) item(key = "nova") { UpdateCard() }
 
-
-        // Clima
-        item { WeatherCard(vm) }
-
-        // Navegação (sem Google Maps)
-        item { NavHomeCard(vm) { go(com.galvas.hub.Tabs.NAV) } }
-
-        // Linha 1: temperatura da bateria + anéis
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                BatteryDial(battery, Modifier.weight(1f))
-                RingsCard(vm, battery, Modifier.weight(1f))
-            }
-        }
-
-        // Sequência + passos
-        item { StreakCard(vm, onClick = { go(3) }) }
-
-        // Agenda e despertador
-        item { AgendaCard(vm) { calPerm.launch(Manifest.permission.READ_CALENDAR) } }
-        item { AlarmCard(vm) }
-
-        // Galeria
-        item { GalleryCard { go(com.galvas.hub.Tabs.GALLERY) } }
-
-        // Tocando agora
-        item { MiniPlayer(media, now) { go(1) } }
-
-        // Resumo estilo navegação
-        item { SummaryCard(vm) { go(2) } }
-
-        // Galvas Hub no notebook
-        item { NotebookCard() }
-
-        // Backup
-        item { BackupCard(vm) }
-
-        // Versão do app / verificar atualização
-        if (com.galvas.hub.system.Updater.available == null) item { UpdateCard() }
-
-        // Tela sempre ligada
-        item {
-            GlassCard(radius = 28.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Label("Tela sempre ligada")
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (vm.keepScreenOn.value) "A tela não vai apagar" else "Desligado",
-                            color = Hub.Text, fontSize = 15.sp,
-                        )
+        itemsIndexed(cards.filter { it != "versao" || !update }, key = { _, id -> id }) { i, id ->
+            Box(Modifier.riseIn(i, intro && i < 5)) {
+                when (id) {
+                    "clima" -> WeatherCard(vm)
+                    "navegacao" -> NavHomeCard(vm) { go(Tabs.NAV) }
+                    "medidores" -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        BatteryDial(battery, Modifier.weight(1f))
+                        RingsCard(vm, battery, Modifier.weight(1f))
                     }
-                    GlowToggle(vm.keepScreenOn.value, { vm.setKeepScreenOn(it) })
+                    "sequencia" -> StreakCard(vm, onClick = { go(Tabs.HABITS) })
+                    "agenda" -> AgendaCard(vm) { calPerm.launch(Manifest.permission.READ_CALENDAR) }
+                    "alarme" -> AlarmCard(vm)
+                    "galeria" -> GalleryCard { go(Tabs.GALLERY) }
+                    "musica" -> MiniPlayer(media) { go(Tabs.MUSIC) }
+                    "tarefas" -> SummaryCard(vm) { go(Tabs.TASKS) }
+                    "extras" -> ExtrasCard { go(Tabs.EXTRAS) }
+                    "notebook" -> NotebookCard()
+                    "backup" -> BackupCard(vm)
+                    "versao" -> UpdateCard()
+                    "tela" -> KeepOnCard(vm)
                 }
             }
+        }
+    }
+}
+
+private var introDone = false
+
+@Composable
+private fun KeepOnCard(vm: HubViewModel) {
+    GlassCard(radius = 28.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label("Tela sempre ligada")
+                Spacer(Modifier.height(4.dp))
+                Text(if (vm.keepScreenOn.value) "A tela não vai apagar" else "Desligado", color = Hub.Text, fontSize = 15.sp)
+            }
+            GlowToggle(vm.keepScreenOn.value, { vm.setKeepScreenOn(it) })
         }
     }
 }
@@ -276,7 +274,8 @@ fun StreakCard(vm: HubViewModel, onClick: (() -> Unit)? = null) {
 
 // Mini player estilo widget do Spotify
 @Composable
-private fun MiniPlayer(media: MediaState, now: LocalDateTime, onClick: () -> Unit) {
+private fun MiniPlayer(media: MediaState, onClick: () -> Unit) {
+    val playing = media.now?.playing ?: media.active
     val ctx = LocalContext.current
     val np = media.now
     Box {
@@ -291,7 +290,7 @@ private fun MiniPlayer(media: MediaState, now: LocalDateTime, onClick: () -> Uni
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Label(if (np?.playing == true) "• Tocando agora" else "• Música", Hub.Green)
+                    Label(if (playing) "• Tocando agora" else "• Música", Hub.Green)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         np?.title?.ifBlank { null } ?: "Controlar a música",
@@ -305,7 +304,7 @@ private fun MiniPlayer(media: MediaState, now: LocalDateTime, onClick: () -> Uni
                     Modifier.size(46.dp).clip(CircleShape).background(Hub.Green).clickable { MediaHub.togglePlay(ctx) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Tocar/pausar", tint = Color.Black)
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Tocar/pausar", tint = Color.Black)
                 }
             }
             if (np != null && np.durationMs > 0) {

@@ -165,7 +165,7 @@ fun AssistantScreen(vm: HubViewModel) {
                     ReplyMode.AUTO -> "Toque no rosto e fale · no silencioso, respondo por notificação"
                     else -> "Toque no rosto e fale"
                 },
-                color = Hub.Muted, fontSize = 13.sp,
+                color = Hub.Muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
         LazyColumn(

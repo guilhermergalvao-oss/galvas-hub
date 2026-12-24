@@ -38,6 +38,10 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Extras: barra lateral por cima dos outros apps, volume por app, pausa do jogo, print da tela -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <queries>
@@ -109,6 +113,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Pede ao Android para capturar a tela (print / análise) -->
+        <activity
+            android:name=".ShotActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.galvas.hub.shot"
+            android:theme="@style/Theme.GalvasHub.Assist" />
+
+        <!-- Extras: só roda se você ligar em Mais > Barra e extras -->
+        <service
+            android:name=".system.HubService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|mediaProjection">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Barra lateral e volume por app ligados pelo próprio usuário" />
+        </service>
+
         <!-- Galvas Hub no notebook -->
         <service
             android:name=".system.DesktopService"
@@ -146,7 +168,8 @@
         </receiver>
 
         <!-- De propósito, este app NÃO declara serviço de Acessibilidade nem leitura de notificações:
-             com eles, apps de banco travam transferências e o Play Protect bloqueia a instalação. -->
+             com eles, apps de banco travam transferências e o Play Protect bloqueia a instalação.
+             A barra e os extras usam "aparecer sobre outros apps" + "acesso ao uso" no lugar deles. -->
 
         <!-- Bloco "Falar com o Hub" nas configurações rápidas -->
         <service

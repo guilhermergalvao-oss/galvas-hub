@@ -251,7 +251,7 @@ class ChallengeReceiver : BroadcastReceiver() {
 }
 
 /**
- * Pausa do jogo: o serviço de acessibilidade avisa qual app está na frente.
+ * Pausa do jogo: o serviço dos Extras (HubService) avisa qual app está na frente.
  * Se for um jogo e você ficar [minutes] seguidos nele (saídas de até 5 min não zeram), chega um desafio físico.
  */
 object GameBreak {
@@ -287,6 +287,9 @@ object GameBreak {
     }
 
     private fun arm() { h.removeCallbacks(check); h.postDelayed(check, (nextWarn - System.currentTimeMillis()).coerceAtLeast(5_000)) }
+
+    /** Extras desligados: esquece a sessão. */
+    fun stop() { inGame = false; sessionStart = 0L; h.removeCallbacks(check) }
 
     fun onApp(ctx: Context, pkg: String) {
         appCtx = ctx.applicationContext
