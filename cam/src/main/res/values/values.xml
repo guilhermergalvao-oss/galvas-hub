@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Galvas Cam</string>
+    <color name="cam_bg">#0C0B0B</color>
+    <style name="Theme.Cam" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/cam_bg</item>
+    </style>
+</resources>

@@ -87,4 +87,5 @@ Faça um resumo curto do que funcionou e do que ficou pendente, em português si
 - `system/WakePc.kt` — ligar o notebook (Wake-on-LAN) e papel de parede do notebook
 - `app/src/main/assets/desktop/index.html` — página que abre no notebook
 - `notebook/` — ajudante do Windows
+- `cam/` — **Galvas Cam**, app de câmera separado (guia, Turbo, galeria e posts); ver `cam/LEIA-ME.md`. Sai em releases `cam-v*`, nunca como "latest" (senão o Hub baixaria o app errado)
 - `LEIA-ME.md` — explicação de cada função para o usuário

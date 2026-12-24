@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "GalvasHub"
 include(":app")
+include(":cam")

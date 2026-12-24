@@ -1,0 +1,6 @@
+<!-- cantos do foco com uma estrela de papel dentro -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFD21F" android:strokeWidth="3.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M31,42V31H42M66,31H77V42M77,66V77H66M42,77H31V66" />
+    <path android:fillColor="#F1ECE4" android:pathData="M54,37L58.7,48.5L71.1,49.4L61.6,57.5L64.6,69.6L54,63L43.4,69.6L46.4,57.5L36.9,49.4L49.3,48.5z" />
+</vector>
