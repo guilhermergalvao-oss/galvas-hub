@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
         vm.steps.start()
         vm.refreshAgenda()
         vm.refreshWeather()
+        // resumo da manhã: na primeira vez que o app abre no horário escolhido
+        com.galvas.hub.system.Briefing.onUnlock(this)
     }
 
     override fun onPause() {

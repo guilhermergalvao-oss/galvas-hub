@@ -108,9 +108,6 @@ fun HomeScreen(vm: HubViewModel, battery: BatteryInfo, media: MediaState, go: (I
         // Galvas Hub no notebook
         item { NotebookCard() }
 
-        // Barra lateral (por cima de qualquer app)
-        item { EdgeBarCard() }
-
         // Backup
         item { BackupCard(vm) }
 
@@ -297,7 +294,7 @@ private fun MiniPlayer(media: MediaState, now: LocalDateTime, onClick: () -> Uni
                     Label(if (np?.playing == true) "• Tocando agora" else "• Música", Hub.Green)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        np?.title?.ifBlank { null } ?: if (media.access) "Nada tocando" else "Toque para configurar",
+                        np?.title?.ifBlank { null } ?: "Controlar a música",
                         color = Hub.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (!np?.artist.isNullOrBlank()) {

@@ -173,8 +173,6 @@ class CommandEngine(private val ctx: Context, private val vm: HubViewModel) {
         "alarme às 6 e 30",
         "timer de 10 minutos",
         "me leva para o SENAI",
-        "analisa minha tela",
-        "tira um print",
         "modo foco",
         "modo silencioso",
     )
@@ -340,25 +338,7 @@ class CommandEngine(private val ctx: Context, private val vm: HubViewModel) {
             "le a tela", "leia a tela", "ve minha tela", "veja minha tela") ||
             (has("tela") && has("erro", "explica", "o que e", "o que significa", "ajuda", "nao entendi"))
         if (wantsPrint || (wantsAnalyze && has("tela", "print", "erro", "isso"))) {
-            if (wantsAnalyze && !wantsPrint && !com.galvas.hub.voice.Ai.hasKey(com.galvas.hub.data.Store(ctx))) {
-                return "Para analisar a tela, ligue a IA no card da IA, aqui no assistente."
-            }
-            if (!com.galvas.hub.system.ScreenTools.supported()) return "Prints precisam do Android 11 ou mais novo."
-            if (!com.galvas.hub.system.ScreenTools.ready(ctx)) {
-                return "Para mexer na tela, ative o Galvas Hub em Acessibilidade. O botão fica no card Barra lateral da tela inicial."
-            }
-            // sai do app para o print pegar a tela de antes
-            (ctx as? android.app.Activity)?.moveTaskToBack(true)
-            return if (wantsAnalyze && !wantsPrint) {
-                // a pergunta é o que você falou depois de "tela", se tiver
-                val idx = listOf("tela", "print").filter { t.contains(it) }.maxOfOrNull { t.indexOf(it) + it.length } ?: t.length
-                val q = rest(idx).ifBlank { null }
-                com.galvas.hub.system.ScreenTools.analyze(q?.let { "$it (pergunta do usuário sobre esta tela)" }, 1200)
-                "Analisando a tela."
-            } else {
-                com.galvas.hub.system.ScreenTools.print(1200)
-                "Tirando o print."
-            }
+            return "Não tiro mais print da tela, para o seu banco funcionar. Para tirar, aperte juntos os botões de ligar e de abaixar o volume."
         }
 
         // ---- Navegação ----
@@ -391,7 +371,7 @@ class CommandEngine(private val ctx: Context, private val vm: HubViewModel) {
             if (m >= 0) {
                 val name = com.galvas.hub.system.Modes.names[m]
                 return if (com.galvas.hub.system.Modes.set(ctx, m)) "Modo $name ativado."
-                else "Preciso da permissão de Não perturbe. Abra a barra lateral, nos modos, e toque em Permitir."
+                else "Preciso da permissão de Não perturbe. Libere em Configurações, Notificações, Não perturbe."
             }
         }
 

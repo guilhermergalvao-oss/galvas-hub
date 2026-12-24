@@ -145,19 +145,8 @@
             </intent-filter>
         </receiver>
 
-        <!-- Volume por app + barra lateral: percebe qual app está aberto e desenha a barra -->
-        <service
-            android:name=".system.AppVolumeService"
-            android:exported="false"
-            android:label="@string/app_volume_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/app_volume_service" />
-        </service>
+        <!-- De propósito, este app NÃO declara serviço de Acessibilidade nem leitura de notificações:
+             com eles, apps de banco travam transferências e o Play Protect bloqueia a instalação. -->
 
         <!-- Bloco "Falar com o Hub" nas configurações rápidas -->
         <service
@@ -171,15 +160,5 @@
             </intent-filter>
         </service>
 
-        <!-- Permite ler o que está tocando (Spotify, YouTube Music etc.) -->
-        <service
-            android:name=".system.MediaListener"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>
