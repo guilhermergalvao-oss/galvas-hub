@@ -1,5 +1,10 @@
 # Galvas Hub — como instalar no celular
 
+> **Versão compatível com banco.** O app não usa mais Acessibilidade nem leitura de notificações, porque elas faziam
+> o banco travar transferências e o Play Protect bloquear a instalação. Por isso saíram: barra lateral, volume por app,
+> prints e análise da tela, auto clique, pausa do jogo e capa/nome da música. O que este texto fala dessas funções
+> vale só até a versão 16.
+
 ## 1. Abrir no computador
 1. Instale o **Android Studio** (versão Ladybug ou mais nova): https://developer.android.com/studio
 2. Descompacte esta pasta `GalvasHub`.

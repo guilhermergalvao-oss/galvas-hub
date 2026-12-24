@@ -37,7 +37,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Resumo da manhã (falado ao desbloquear) e backup automático. */
+/** Resumo da manhã (falado ao abrir o app de manhã) e backup automático. */
 @Composable
 fun RoutineScreen(vm: HubViewModel, onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -75,7 +75,7 @@ fun RoutineScreen(vm: HubViewModel, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Resumo da manhã", color = Hub.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Na primeira vez que você desbloqueia o celular de manhã, o personagem aparece e fala clima, agenda, tarefas, sequência e gastos.",
+                        Text("Na primeira vez que você abre o Hub de manhã, o personagem aparece e fala clima, agenda, tarefas, sequência e gastos.",
                             color = Hub.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -96,7 +96,7 @@ fun RoutineScreen(vm: HubViewModel, onBack: () -> Unit) {
                     ctx.startActivity(Intent(ctx, AssistActivity::class.java).putExtra("briefing", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Precisa do serviço de Acessibilidade do Galvas Hub ligado (o mesmo da barra lateral). Também dá para pedir: \"resumo do dia\".",
+                Text("Também dá para pedir: \"resumo do dia\".",
                     color = Hub.Faint, fontSize = 11.sp, lineHeight = 15.sp)
             }
         }

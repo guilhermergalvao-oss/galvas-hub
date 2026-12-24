@@ -42,7 +42,6 @@ private val tools = listOf(
     Tool(Tabs.MARKET, Icons.Rounded.ShowChart, "Bolsa e Bitcoin", "Ações, cripto e dólar", Hub.Green),
     Tool(Tabs.VAULT, Icons.Rounded.Savings, "Cofre", "Metas de dinheiro guardado", Hub.Pink),
     Tool(Tabs.DIAG, Icons.Rounded.Speed, "Diagnóstico", "O que pode estar travando", Hub.Yellow),
-    Tool(Tabs.AUTO, Icons.Rounded.TouchApp, "Auto clique e macros", "Toques automáticos", Hub.Orange),
     Tool(Tabs.GALLERY, Icons.Rounded.PhotoLibrary, "Galeria e pastas", "Fotos e arquivos", Hub.Yellow),
     Tool(Tabs.NAV, Icons.Rounded.Navigation, "Navegação", "Rotas sem Google Maps", Hub.Blue),
 )

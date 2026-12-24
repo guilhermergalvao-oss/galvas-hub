@@ -75,25 +75,6 @@ fun MusicScreen(media: MediaState) {
     ) {
         item { ScreenTitle("Player", "Música") }
 
-        if (!media.access) {
-            item {
-                GlassCard(glow = accent) {
-                    Label("Permissão", accent)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Para mostrar a música, capa e tempo, libere o Galvas Hub em \"Acesso a notificações\". " +
-                            "Os botões de tocar/pausar funcionam mesmo sem isso.",
-                        color = Hub.Text, fontSize = 15.sp, lineHeight = 21.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Box(
-                        Modifier.clip(CircleShape).background(accent).clickable { MediaHub.openAccessSettings(ctx) }
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                    ) { Text("Permitir acesso", color = Color.Black, fontWeight = FontWeight.SemiBold) }
-                }
-            }
-        }
-
         // Capa grande com legenda de vidro
         item {
             Box(
@@ -122,32 +103,14 @@ fun MusicScreen(media: MediaState) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    np?.title?.ifBlank { null } ?: "Nada tocando",
+                    np?.title?.ifBlank { null } ?: "Controle de música",
                     color = Hub.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 )
                 Text(
-                    np?.artist?.ifBlank { null } ?: "Abra o Spotify ou outro player",
+                    np?.artist?.ifBlank { null } ?: "Os botões controlam o Spotify ou outro player aberto",
                     color = Hub.Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-            }
-        }
-
-        // Barra de tempo (toque para pular)
-        item {
-            val dur = np?.durationMs ?: 0L
-            val p = if (dur > 0) (np!!.positionMs / dur.toFloat()) else 0f
-            Column {
-                Box(
-                    Modifier.fillMaxWidth().pointerInput(dur) {
-                        detectTapGestures { o -> if (dur > 0) MediaHub.seek(ctx, (dur * (o.x / size.width)).toLong()) }
-                    },
-                ) { ProgressLine(p, accent) }
-                Row(Modifier.fillMaxWidth()) {
-                    Text(fmtTime(np?.positionMs ?: 0), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text(fmtTime(dur), color = Hub.Muted, fontFamily = Mono, fontSize = 12.sp)
-                }
             }
         }
 
@@ -175,9 +138,6 @@ fun MusicScreen(media: MediaState) {
 
         // Volume em bolinhas
         item { VolumeCard(media, accent) }
-
-        // Volume diferente para cada app
-        item { AppVolumeCard() }
     }
     }
 }

@@ -65,10 +65,8 @@ A conta do GitHub dele é **guilhermergalvao-oss**. O app procura versões em `g
 
 ### 6. Permissões no celular (explique uma de cada vez, com calma)
 - Microfone, atividade física (passos), localização, calendário, fotos, notificações: aceitar quando o app pedir.
-- **Acessibilidade** → "Galvas Hub — Volume por app e barra lateral" (barra lateral, volume por app, prints).
-  Se aparecer "configuração restrita": Configurações > Apps > Galvas Hub > ⋮ > "Permitir configurações restritas".
+- **Não** declarar serviço de Acessibilidade nem leitura de notificações no manifesto: o banco dele trava transferências e o Play Protect bloqueia a instalação.
 - **Acesso ao uso** → Galvas Hub (para o Diagnóstico mostrar os apps mais usados).
-- **Acesso a notificações** → Galvas Hub (para ver a música tocando).
 - **Não perturbe** → Galvas Hub (para os modos Silencioso/Foco).
 - IA (opcional): chave grátis em https://aistudio.google.com/apikey, colada no card "IA" da aba Assistente.
   Sugestão: usar um modelo "flash-lite" no campo de modelo, porque o limite grátis diário é maior.
