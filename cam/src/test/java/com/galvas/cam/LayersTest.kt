@@ -84,6 +84,35 @@ class LayersTest {
         assertTrue("$bad de $n", bad < n * 0.05)
     }
 
+    private fun alpha(s: Scene) = s.all!!.let { p -> val b = Bitmap.createBitmap(s.w, s.h, Bitmap.Config.ARGB_8888); Canvas(b).drawBitmap(p.bitmap, null, p.box, null); IntArray(s.w * s.h).also { b.getPixels(it, 0, s.w, 0, 0, s.w, s.h) }.map { it ushr 24 }.toIntArray() }
+
+    @Test fun `recorte picotado e recusado e o limpo passa`() {
+        val s = Scene(listOf(Doll(200f, 780f, 600f, 0xFFC81420.toInt()), Doll(430f, 780f, 580f, 0xFF2D62B8.toInt()))); val a = alpha(s); assertTrue(Mask.good(a, s.w, s.h)); println("limpo ${Mask.rough(a, s.w, s.h)}")
+        // como no print: faixas somem e outras viram um ponto sim, um ponto não
+        val r = java.util.Random(3); val bad = a.copyOf(); var y = 0
+        while (y < s.h) { val n = 2 + r.nextInt(12); val mode = r.nextInt(4); for (yy in y until minOf(s.h, y + n)) for (x in 0 until s.w) { val i = yy * s.w + x; if (mode == 0) bad[i] = 0; if (mode == 1) bad[i] = if ((x + yy) % 2 == 0) 255 else 0 }; y += n }
+        println("picotado ${Mask.rough(bad, s.w, s.h)}"); assertFalse(Mask.good(bad, s.w, s.h)); assertFalse(Mask.good(IntArray(a.size), s.w, s.h))
+    }
+
+    @Test fun `duas pessoas afastadas sao separadas e uma sozinha nao`() {
+        val s = Scene(listOf(Doll(150f, 780f, 600f, 0xFFC81420.toInt()), Doll(440f, 780f, 580f, 0xFF2D62B8.toInt()))); val p = Crowd.people(s.photo, alpha(s), emptyList())!!; assertEquals(2, p.each.size)
+        val o = Scene(listOf(me)); val a = alpha(o); for (y in 400 until 420) for (x in 0 until o.w) a[y * o.w + x] = 0; a[5] = 255
+        val q = Crowd.people(o.photo, a, emptyList())!!; assertTrue(q.each.isEmpty()); assertEquals(o.all!!.box.left.toFloat(), q.all.box.left.toFloat(), 10f)
+    }
+
+    @Test fun `pessoa que ocupa quase tudo vira fundo suave`() {
+        val s = Scene(listOf(Doll(300f, 1500f, 1500f, 0xFFC4121A.toInt()))); val out = Craft.erase(s.photo, s.all!!); save(out, "apagado_grande")
+        val c = out.getPixel(300, 500); assertTrue(Integer.toHexString(c), diff(c, 0xFFC4121A.toInt()) > 200)
+        assertTrue((0 until 100).all { diff(out.getPixel(250 + it, 500), out.getPixel(251 + it, 500)) < 12 })
+    }
+
+    @Test fun `selfie entra pelo rosto`() {
+        val ref = Scene(listOf(Doll(350f, 1300f, 1150f, 0xFFC4121A.toInt()))); val mine = Scene(listOf(Doll(280f, 1900f, 1700f, 0xFF2D62B8.toInt())), wall = 0xFF7FA08A.toInt())
+        val a = ref.shot(1); val b = mine.shot(2); a.bodies.clear(); b.bodies.clear(); a.clean[-1] = Craft.erase(ref.photo, ref.all!!)
+        val p = Page(1, "troca", listOf(1, 2), 0, 3); val m = mapOf(1L to a, 2L to b); val list = r.layers(p, u, m); val box = r.spot(list.first { it.key == "eu" }, p, m, list).box; val k = 1000f / 600
+        assertTrue(box.top in ref.all!!.box.top * k - 20f..ref.all!!.box.top * k + 200f); assertTrue(box.bottom >= ref.all!!.box.bottom * k - 2); save(r.export(p, m, Format.Feed), "troca_selfie")
+    }
+
     @Test fun `eu entro no lugar e na pose da referencia`() {
         val other = Doll(380f, 740f, 480f, 0xFFC4121A.toInt(), lean = 0.12f); val ref = Scene(listOf(other)); val mine = Scene(listOf(Doll(250f, 780f, 700f, 0xFF2D62B8.toInt(), lean = 0.12f)), wall = 0xFF7FA08A.toInt())
         val a = ref.shot(1); val b = mine.shot(2); a.clean[-1] = Craft.erase(ref.photo, ref.all!!)

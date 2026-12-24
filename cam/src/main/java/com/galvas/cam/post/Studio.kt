@@ -164,6 +164,12 @@ class Studio(private val eyes: Vision = PhoneVision) : ViewModel() {
     // ---------------- referências ----------------
     /** Página com a pessoa de [mine] no lugar de quem está em [ref]. */
     fun swapInto(ctx: Context, ref: Uri, mine: Uri) = fresh(ctx, listOf(ref, mine)) { (r, m) -> Page(nextId++, "troca", listOf(r.id, m.id), palette.first(), rnd.nextLong()) }
+    /** O mesmo modelo da referência, com as fotos da pessoa. [accent] = cor da referência, se ela for a graça do modelo. */
+    fun like(ctx: Context, template: String, accent: Int?, uris: List<Uri>) = fresh(ctx, uris.take(MAX)) { list ->
+        val hero = list.sortedByDescending { it.strong + it.tall.coerceIn(0.5f, 2.5f) * 0.6f }
+        if (accent != null) palette = (listOf(accent) + palette).distinct()
+        Page(nextId++, template, Director.fill(hero.map { it.id }, Templates.byId(template).photos), accent ?: palette.first(), rnd.nextLong())
+    }
     fun target(ctx: Context, n: Int) { edit { it.copy(target = n, adjust = it.adjust - "eu") }; cutouts(ctx) }
 
     private fun fresh(ctx: Context, uris: List<Uri>, make: suspend (List<Shot>) -> Page?) {
@@ -184,7 +190,7 @@ class Studio(private val eyes: Vision = PhoneVision) : ViewModel() {
 
     /** Veste em [mine] as roupas da referência: peças soltas sobre fundo liso ou o look de uma pessoa. */
     fun dress(ctx: Context, look: Uri, mine: Uri) = fresh(ctx, listOf(mine, look)) { (me, ref) ->
-        val body = bodyOf(ctx, me)
+        val body = bodyOf(ctx, me)?.takeIf { it.usable }
         val list = withContext(Dispatchers.Default) { garments(ctx, ref, me.id) }
         if (body == null) failure = "Não achei uma pessoa de corpo inteiro na sua foto. Tente outra, de frente e mostrando dos ombros aos pés."
         else if (list.isEmpty()) failure = "Não consegui separar as roupas dessa referência. Funciona melhor com fundo liso ou com uma pessoa só."
@@ -198,7 +204,7 @@ class Studio(private val eyes: Vision = PhoneVision) : ViewModel() {
 
     private suspend fun garments(ctx: Context, ref: Shot, onto: Long): List<Garment> {
         val flat = Craft.pieces(ref.bitmap)
-        val body = eyes.body(ref.bitmap)
+        val body = eyes.body(ref.bitmap)?.takeIf { it.usable }
         // look vestido em alguém: precisa de corpo de verdade na foto, não de roupa esticada no chão
         if (body != null && ref.faces.isNotEmpty() || flat.isEmpty()) {
             cutOf(ctx, ref); val p = ref.cut ?: return flat.map { Garment(it.first, it.second, onto) }
@@ -236,6 +242,7 @@ class Studio(private val eyes: Vision = PhoneVision) : ViewModel() {
 
     // ---------------- fila do trabalho pesado ----------------
     private var pending = false
+    private val told = HashSet<Pair<Long, Long>>()
     /** Faz o que as páginas em uso ainda precisam: recortes, fundos sem a pessoa, poses e efeitos. */
     fun cutouts(ctx: Context) {
         if (work != null) { pending = true; return }
@@ -263,7 +270,13 @@ class Studio(private val eyes: Vision = PhoneVision) : ViewModel() {
         }
         if (t.id == "troca") {
             val ref = shots[p.photos[0]] ?: return; val me = shots[p.photos[1]] ?: return; val k = if (ref.people.isEmpty()) -1 else p.target
-            work = "Copiando a pose"; bodyOf(ctx, ref, k); bodyOf(ctx, me, p.who[me.id] ?: -1); erase(ref, k)
+            work = "Copiando a pose"; bodyOf(ctx, ref, k); val mine = bodyOf(ctx, me, p.who[me.id] ?: -1); erase(ref, k)
+            if (told.add(ref.id to me.id)) {
+                val legs = listOf(Body.KL, Body.KR); val there = ref.bodies[k]
+                if (ref.cut == null) failure = "Não achei uma pessoa nessa referência. Se ela já é uma montagem, use \"Usar em um post\"."
+                else if (me.cut == null) failure = "Não consegui recortar você nessa foto. Tente uma com mais luz e o fundo mais simples."
+                else if (there != null && legs.any { there.ok[it] } && (mine == null || legs.none { mine.ok[it] })) failure = "Na referência aparece o corpo todo e a sua foto está cortada. Com uma foto de corpo inteiro o encaixe fica melhor."
+            }
         }
         t.clean.mapNotNull { p.photos.getOrNull(it)?.let(shots::get) }.forEach { erase(it, -1) }
         p.who.forEach { (id, n) -> shots[id]?.let { if (n < it.people.size) erase(it, 100 + n) } }

@@ -93,7 +93,7 @@ private fun Root(volume: MutableSharedFlow<Unit>, onCamera: (Boolean) -> Unit) {
 
     Crossfade(here, Modifier.fillMaxSize().background(Cam.Bg), label = "tela") { s ->
         when (s) {
-            Screen.Camera -> if (allowed) CameraScreen(volume, { stack.add(Screen.Gallery) }, { stack.add(Screen.Post(emptyList())) }, { stack.add(Screen.Refs) }) { f, u -> studio.swapInto(ctx, Uri.fromFile(f), u); stack.add(Screen.Post(emptyList())) } else Permission({ allowed = has() }) { stack.add(Screen.Post(emptyList())) }
+            Screen.Camera -> if (allowed) CameraScreen(volume, { stack.add(Screen.Gallery) }, { stack.add(Screen.Post(emptyList())) }, { stack.add(Screen.Refs) }) { f, u -> val same = Refs.recipe(f)?.takeIf { !it.scene }; if (same != null) studio.like(ctx, same.template, same.accent, listOf(u)) else studio.swapInto(ctx, Uri.fromFile(f), u); stack.add(Screen.Post(emptyList())) } else Permission({ allowed = has() }) { stack.add(Screen.Post(emptyList())) }
             Screen.Gallery -> GalleryScreen(back, { m, f -> stack.add(Screen.Viewer(m.uri, f)) }) { stack.add(Screen.Post(it)) }
             is Screen.Viewer -> ViewerScreen(s.uri, s.filter, back) { stack.add(Screen.Post(it)) }
             is Screen.Post -> PostScreen(studio, s.uris, back) { stack.add(Screen.Refs) }
@@ -101,7 +101,10 @@ private fun Root(volume: MutableSharedFlow<Unit>, onCamera: (Boolean) -> Unit) {
                 val ref = Uri.fromFile(f)
                 when (use) {
                     Use.Pose -> { Refs.ghost = f; Refs.taken = null; stack.clear(); stack.add(Screen.Camera) }
-                    Use.Swap, Use.Dress -> { if (use == Use.Swap) studio.swapInto(ctx, ref, mine!!) else studio.dress(ctx, ref, mine!!); stack.removeAll { it is Screen.Post }; stack.add(Screen.Post(emptyList())) }
+                    Use.Swap, Use.Dress, Use.Like -> {
+                        val same = Refs.recipe(f)
+                        if (use == Use.Swap) studio.swapInto(ctx, ref, mine[0]) else if (use == Use.Dress) studio.dress(ctx, ref, mine[0]) else if (same != null) studio.like(ctx, same.template, same.accent, mine)
+                        stack.removeAll { it is Screen.Post }; stack.add(Screen.Post(emptyList())) }
                     Use.Post -> { stack.removeAll { it is Screen.Post }; stack.add(Screen.Post(listOf(ref))) }
                 }
             }

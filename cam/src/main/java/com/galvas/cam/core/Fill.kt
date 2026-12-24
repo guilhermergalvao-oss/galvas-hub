@@ -8,6 +8,27 @@ import kotlin.math.min
  * Vai do bem pequeno para o maior, e no fim diz de onde copiar cada ponto; assim a cópia final usa a foto em resolução cheia.
  */
 object Fill {
+    fun mix(a: Int, b: Int, t: Float): Int { fun c(s: Int) = ((a shr s and 255) * (1 - t) + (b shr s and 255) * t + 0.5f).toInt() shl s
+        return (0xFF shl 24) or c(16) or c(8) or c(0) }
+
+    /** Continua as cores da volta para dentro do buraco, bem suave (média em pirâmide). */
+    fun soft(px: IntArray, w: Int, h: Int, hole: BooleanArray): IntArray {
+        class L(val w: Int, val h: Int) { val c = Array(3) { FloatArray(w * h) }; val n = FloatArray(w * h) }
+        val top = L(w, h); for (i in px.indices) if (!hole[i]) { top.n[i] = 1f; for (k in 0..2) top.c[k][i] = (px[i] shr (16 - 8 * k) and 255).toFloat() }
+        val all = arrayListOf(top)
+        while (all.last().let { it.w > 1 || it.h > 1 }) { val a = all.last(); val b = L((a.w + 1) / 2, (a.h + 1) / 2)
+            for (y in 0 until a.h) for (x in 0 until a.w) { val i = y * a.w + x; val j = y / 2 * b.w + x / 2; b.n[j] += a.n[i]; for (k in 0..2) b.c[k][j] += a.c[k][i] * a.n[i] }
+            for (j in b.n.indices) if (b.n[j] > 0) { for (k in 0..2) b.c[k][j] /= b.n[j]; b.n[j] = minOf(1f, b.n[j]) }
+            all += b }
+        for (q in all.size - 2 downTo 0) { val a = all[q]; val b = all[q + 1]
+            for (y in 0 until a.h) for (x in 0 until a.w) { val i = y * a.w + x; if (a.n[i] > 0) continue
+                val fx = ((x - 0.5f) / 2).coerceIn(0f, b.w - 1f); val fy = ((y - 0.5f) / 2).coerceIn(0f, b.h - 1f); val x0 = fx.toInt(); val y0 = fy.toInt(); val x1 = minOf(b.w - 1, x0 + 1); val y1 = minOf(b.h - 1, y0 + 1); val u = fx - x0; val v = fy - y0
+                for (k in 0..2) { val c = b.c[k]; a.c[k][i] = (c[y0 * b.w + x0] * (1 - u) + c[y0 * b.w + x1] * u) * (1 - v) + (c[y1 * b.w + x0] * (1 - u) + c[y1 * b.w + x1] * u) * v } } }
+        // alisa os degraus que a pirâmide deixa
+        repeat(24) { for (k in 0..2) { val c = top.c[k]; for (y in 0 until h) for (x in 0 until w) { val i = y * w + x; if (hole[i]) c[i] = (c[y * w + maxOf(0, x - 1)] + c[y * w + minOf(w - 1, x + 1)] + c[maxOf(0, y - 1) * w + x] + c[minOf(h - 1, y + 1) * w + x]) / 4 } } }
+        return IntArray(w * h) { i -> if (hole[i]) (0xFF shl 24) or (top.c[0][i].toInt() shl 16) or (top.c[1][i].toInt() shl 8) or top.c[2][i].toInt() else px[i] }
+    }
+
     private const val R = 3 // pedaços de 7x7
 
     /** [ban]: lugares de onde não se pode copiar (outras pessoas). Para cada ponto da área, índice do ponto de onde copiar; fora dela, ele mesmo. */

@@ -10,7 +10,11 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,31 +45,37 @@ fun findFaces(b: Bitmap): List<RectF> = runCatching {
 
 /** Recorte (Google Play) e pose (dentro do app). Os dois rodam no próprio celular: a foto não vai para a internet. */
 object PhoneVision : Vision {
-    private val segmenter by lazy {
-        SubjectSegmentation.getClient(
-            SubjectSegmenterOptions.Builder().enableForegroundBitmap()
-                .enableMultipleSubjects(SubjectSegmenterOptions.SubjectResultOptions.Builder().enableSubjectBitmap().build()).build(),
-        )
-    }
+    // Três recortadores, em ordem. Em alguns celulares o do Google Play devolve a máscara picotada: por isso cada resultado é conferido.
+    // Não ligar enableMultipleSubjects: as pessoas são separadas por nós em Crowd.
+    private val segmenter by lazy { SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()) }
+    private val second by lazy { SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build()) }
+    private val spare by lazy { Segmentation.getClient(SelfieSegmenterOptions.Builder().setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE).build()) }
     private val poser by lazy { PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.SINGLE_IMAGE_MODE).build()) }
 
-    private class Result(val ok: Boolean, val fg: Bitmap? = null, val each: List<Triple<Bitmap, Int, Int>> = emptyList())
-
-    private suspend fun once(src: Bitmap): Result = suspendCancellableCoroutine { c ->
+    private suspend fun once(with: SubjectSegmenter, src: Bitmap): SubjectSegmentationResult? = suspendCancellableCoroutine { c ->
         try {
-            segmenter.process(InputImage.fromBitmap(src, 0))
-                .addOnSuccessListener { r -> if (c.isActive) c.resume(Result(true, r.foregroundBitmap, r.subjects.mapNotNull { s -> s.bitmap?.let { Triple(it, s.startX, s.startY) } })) }
-                .addOnFailureListener { if (c.isActive) c.resume(Result(false)) }
-        } catch (e: Exception) { if (c.isActive) c.resume(Result(false)) }
+            with.process(InputImage.fromBitmap(src, 0)).addOnSuccessListener { if (c.isActive) c.resume(it) }.addOnFailureListener { if (c.isActive) c.resume(null) }
+        } catch (e: Exception) { if (c.isActive) c.resume(null) }
+    }
+
+    private fun floats(f: java.nio.FloatBuffer, n: Int): IntArray? { f.rewind(); return if (f.remaining() < n) null else IntArray(n) { ((f.get() - 0.35f) / 0.3f * 255).toInt().coerceIn(0, 255) } }
+
+    private suspend fun spare(src: Bitmap): IntArray? = suspendCancellableCoroutine { c ->
+        try {
+            spare.process(InputImage.fromBitmap(src, 0)).addOnSuccessListener { m ->
+                val a = if (m.width != src.width || m.height != src.height) null else floats(m.buffer.apply { rewind() }.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(), src.width * src.height)
+                if (c.isActive) c.resume(a)
+            }.addOnFailureListener { if (c.isActive) c.resume(null) }
+        } catch (e: Exception) { if (c.isActive) c.resume(null) }
     }
 
     override suspend fun cut(ctx: Context, src: Bitmap, faces: List<RectF>): People? {
-        // na primeira vez o Google Play ainda baixa o recorte: pede e tenta de novo por ~40 segundos
+        val w = src.width; val h = src.height
+        // na primeira vez o Google Play ainda baixa o recorte: pede e espera um pouco; se demorar, vai o que já vem no app
         var asked = false
-        val r = withTimeoutOrNull(60_000) {
-            repeat(9) {
-                val r = once(src)
-                if (r.ok) return@withTimeoutOrNull r
+        val first = withTimeoutOrNull(25_000) {
+            repeat(5) {
+                once(segmenter, src)?.let { return@withTimeoutOrNull it }
                 if (!asked) {
                     asked = true
                     runCatching { ModuleInstall.getClient(ctx).installModules(ModuleInstallRequest.newBuilder().addApi(segmenter).build()) }
@@ -73,13 +83,15 @@ object PhoneVision : Vision {
                 delay(4500)
             }
             null
-        } ?: return null
+        }
+        val tries = listOf<suspend () -> IntArray?>(
+            { first?.foregroundBitmap?.takeIf { it.width == w && it.height == h }?.let { b -> IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }.also { p -> for (i in p.indices) p[i] = p[i] ushr 24 } } },
+            { if (first == null) null else withTimeoutOrNull(12_000) { once(second, src) }?.foregroundConfidenceMask?.let { floats(it, w * h) } },
+            { withTimeoutOrNull(12_000) { spare(src) } },
+        )
         return withContext(Dispatchers.Default) {
-            val fg = r.fg ?: return@withContext null
-            val all = Piece.of(fg) ?: return@withContext null
-            val total = src.width * src.height
-            val each = r.each.mapNotNull { (b, x, y) -> Piece.of(b, x, y, 0.012f, total) }
-            People(all, Crowd.divide(all, each, faces, src.width, src.height))
+            for (t in tries) { val a = t() ?: continue; if (Mask.good(a, w, h)) return@withContext Crowd.people(src, a, faces) }
+            null
         }
     }
 
@@ -98,7 +110,7 @@ object PhoneVision : Vision {
                 val pts = listOf(n) + pairs.flatMap { (l, r) -> val x = at(l); val y = at(r); if (flip) listOf(y, x) else listOf(x, y) }
                 fun ok(l: PoseLandmark?) = l != null && l.inFrameLikelihood > 0.55f
                 val body = Body(FloatArray(Body.N) { pts[it]?.position?.x ?: 0f }, FloatArray(Body.N) { pts[it]?.position?.y ?: 0f }, BooleanArray(Body.N) { ok(pts[it]) })
-                if (c.isActive) c.resume(body.takeIf { it.usable })
+                if (c.isActive) c.resume(body.takeIf { it.ok[Body.SL] && it.ok[Body.SR] })
             }.addOnFailureListener { if (c.isActive) c.resume(null) }
         } catch (e: Exception) { if (c.isActive) c.resume(null) }
     }
@@ -106,6 +118,29 @@ object PhoneVision : Vision {
 
 /** Separa quem saiu junto no mesmo recorte. */
 object Crowd {
+    /** Recorta [src] pela máscara [a] e descobre quantas pessoas há. */
+    fun people(src: Bitmap, a: IntArray, faces: List<RectF>): People? {
+        val w = src.width; val h = src.height; Mask.tidy(a, w, h)
+        val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
+        // a cor vem sempre da foto original; do recorte só se usa a máscara
+        for (i in px.indices) px[i] = (a[i] shl 24) or (px[i] and 0xFFFFFF)
+        val all = Piece.of(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)) ?: return null
+        return People(all, divide(all, islands(all, faces, w, h), faces, w, h))
+    }
+
+    /** Pessoas que não se encostam. Pedaços de uma pessoa só (cortada por um objeto) continuam juntos. */
+    private fun islands(p: Piece, faces: List<RectF>, w: Int, h: Int): List<Piece> {
+        val bw = p.bitmap.width; val bh = p.bitmap.height; val s = max(1, max(bw, bh) / 320); val sw = (bw + s - 1) / s; val sh = (bh + s - 1) / s
+        val px = IntArray(bw * bh); p.bitmap.getPixels(px, 0, bw, 0, 0, bw, bh); val on = BooleanArray(sw * sh)
+        for (y in 0 until bh) for (x in 0 until bw) if (px[y * bw + x] ushr 24 > 90) on[y / s * sw + x / s] = true
+        val (id, n) = Split.label(on, sw, sh, 0.01f); if (n < 2) return emptyList()
+        val list = (1..n).mapNotNull { j -> Piece.of(Bitmap.createBitmap(IntArray(bw * bh) { i -> if (id[i / bw / s * sw + i % bw / s] == j) px[i] else 0 }, bw, bh, Bitmap.Config.ARGB_8888), p.box.left, p.box.top) }
+        val big = list.maxOfOrNull { it.box.height() } ?: return emptyList()
+        val some = list.filter { b -> faces.any { b.box.contains((it.centerX() * w).toInt(), (it.centerY() * h).toInt()) } || b.box.height() > big * 0.45f && b.box.height() > b.box.width() * 1.3f }.sortedBy { it.box.left }
+        // lado a lado, sem um em cima do outro
+        return if (some.size > 1 && some.zipWithNext().all { (l, r) -> r.box.left > l.box.right - l.box.width() * 0.25f }) some else emptyList()
+    }
+
     fun divide(all: Piece, each: List<Piece>, faces: List<RectF>, w: Int, h: Int): List<Piece> {
         val big = each.maxOfOrNull { it.box.width() * it.box.height() } ?: 0
         val base = each.filter { it.box.width() * it.box.height() > big * 0.18f }.ifEmpty { listOf(all) }
@@ -150,8 +185,12 @@ object Craft {
         val small = pixels(Bitmap.createScaledBitmap(src, sw, sh, true))
         val hole = BooleanArray(sw * sh)
         for (y in 0 until h) for (x in 0 until w) if (cover[y * w + x] ushr 24 > 4) hole[(y * sh / h) * sw + x * sw / w] = true
-        // uma pessoa que ocupa quase tudo não deixa de onde copiar
-        if (hole.count { it } > hole.size * 0.86f) return src
+        // uma pessoa que ocupa muito da foto não deixa de onde copiar: melhor um fundo desfocado limpo do que retalhos
+        if (hole.count { it } > hole.size * 0.32f) {
+            val soft = pixels(Bitmap.createScaledBitmap(Bitmap.createBitmap(Fill.soft(small, sw, sh, hole), sw, sh, Bitmap.Config.ARGB_8888), w, h, true)); val px = pixels(src)
+            for (i in px.indices) { val c = cover[i] ushr 24; if (c > 0) px[i] = Fill.mix(px[i], soft[i], min(1f, c / 200f)) }
+            return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+        }
         val ban = if (stay.isEmpty()) null else {
             val b = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888); Canvas(b).apply { scale(sw / w.toFloat(), sh / h.toFloat()); stay.forEach { p -> drawBitmap(p.mark(1.2f), null, p.grown(RectF(p.box)), null) } }
             pixels(b).let { px -> BooleanArray(sw * sh) { px[it] ushr 24 > 20 } }

@@ -315,8 +315,17 @@ object Templates {
 
     private fun pieceOut(k: Kit, decal: String, shape: Shape, size: Float, plaid: Boolean): List<Layer> = with(k) {
         val m = h / 2; val s = shot(0)
-        val base = photo("foto1", 0, box(0f, m, 1000f, h))
-        val cx = if (s == null || rnd.nextBoolean()) 330f else 650f; val cy = m * 1.5f + vary(m * 0.12f)
+        var cx = if (s == null || rnd.nextBoolean()) 330f else 650f; var cy = m * 1.5f + vary(m * 0.12f); var start: Adjust? = null
+        val f = s?.faces?.maxByOrNull { it.width() }
+        if (shape == Shape.Star && f != null) {
+            // como na referência: rosto bem de perto e a estrela em cima de um olho
+            val bw = s.bitmap.width.toFloat(); val bh = s.bitmap.height.toFloat(); val fit = maxOf(1000f / bw, m / bh)
+            val z = (900f / (f.width() * bw) / fit).coerceIn(1f, 3f); val k = fit * z; val w = 1000f / k; val t = m / k
+            val eyeX = (f.centerX() + f.width() * (if (rnd.nextBoolean()) 0.21f else -0.21f)) * bw; val eyeY = (f.top + f.height() * 0.44f) * bh
+            val x = (f.centerX() * bw - w / 2).coerceIn(0f, bw - w); val y = (eyeY - t / 2).coerceIn(0f, bh - t)
+            start = Adjust(zoom = z, fx = f.centerX(), fy = eyeY / bh); cx = (eyeX - x) * k; cy = m + (eyeY - y) * k
+        }
+        val base = photo("foto1", 0, box(0f, m, 1000f, h)).let { if (start == null) it else PhotoLayer("foto1", pic(0), box(0f, m, 1000f, h), start = start, name = "Foto 1") }
         listOf(
             BackLayer("fundo", box(0f, 0f, 1000f, m), accent) { c, b -> if (plaid) plaid(c, b, accent) else c.drawRect(b, android.graphics.Paint().apply { color = accent }) }, base,
             decal(decal, "furo", cx, cy, size, name = "Buraco"),

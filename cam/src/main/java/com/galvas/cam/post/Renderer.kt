@@ -76,9 +76,19 @@ class Renderer(ctx: Context) {
         val f = ref.bodies[t]?.let { rb -> s.bodies[page.who[s.id] ?: -1]?.let { fitBody(it, rb) } }
         val h = there.box.height().toFloat()
         val r = if (f != null && me.box.height() * f[0] in h * 0.5f..h * 2f) RectF(me.box.left * f[0] + f[1], me.box.top * f[0] + f[2], me.box.right * f[0] + f[1], me.box.bottom * f[0] + f[2])
-        else { val w = h * me.box.width() / me.box.height(); RectF(there.box.exactCenterX() - w / 2, there.box.top.toFloat(), there.box.exactCenterX() + w / 2, there.box.bottom.toFloat()) }
+        else if (faceOf(ref, there) != null && faceOf(s, me) != null) {
+            // selfie: alinha pelo rosto
+            val a = faceOf(s, me)!!; val b = faceOf(ref, there)!!; val q = b.height() / a.height()
+            RectF(b.centerX() - (a.centerX() - me.box.left) * q, b.centerY() - (a.centerY() - me.box.top) * q, b.centerX() + (me.box.right - a.centerX()) * q, b.centerY() + (me.box.bottom - a.centerY()) * q)
+        } else { val w = h * me.box.width() / me.box.height(); RectF(there.box.exactCenterX() - w / 2, there.box.top.toFloat(), there.box.exactCenterX() + w / 2, there.box.bottom.toFloat()) }
+        // as duas fotos cortam o corpo embaixo: aumenta um pouco e, se faltar, desce, para o meu corte não aparecer flutuando
+        if (me.box.bottom >= s.bitmap.height * 0.985f && there.box.bottom >= ref.bitmap.height * 0.985f && r.bottom < there.box.bottom) {
+            val q = ((there.box.bottom - r.top) / r.height()).coerceAtMost(1.35f); val cx = r.centerX(); val w = r.width() * q
+            r.set(cx - w / 2, r.top, cx + w / 2, r.top + r.height() * q); r.offset(0f, there.box.bottom - r.bottom)
+        }
         return map(r, c, d)
     }
+    private fun faceOf(s: Shot, p: Piece) = s.faces.map { RectF(it.left * s.bitmap.width, it.top * s.bitmap.height, it.right * s.bitmap.width, it.bottom * s.bitmap.height) }.filter { p.box.contains(it.centerX().toInt(), it.centerY().toInt()) }.maxByOrNull { it.height() }
 
     /** Espaço da foto sem a moldura. */
     fun inner(l: PhotoLayer, b: RectF, page: Page): RectF {

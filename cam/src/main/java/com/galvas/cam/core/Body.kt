@@ -31,7 +31,7 @@ class Body(val x: FloatArray, val y: FloatArray, val ok: BooleanArray) {
 /** Escala e posição (sem girar) que melhor encaixam o corpo [a] no corpo [b]: devolve escala, dx, dy. */
 fun fitBody(a: Body, b: Body): FloatArray? {
     val i = (0 until Body.N).filter { a.ok[it] && b.ok[it] && it !in listOf(Body.WL, Body.WR, Body.EL, Body.ER) }
-    if (i.size < 4) return null
+    if (i.size < 3) return null
     val ax = i.sumOf { a.x[it].toDouble() } / i.size; val ay = i.sumOf { a.y[it].toDouble() } / i.size
     val bx = i.sumOf { b.x[it].toDouble() } / i.size; val by = i.sumOf { b.y[it].toDouble() } / i.size
     val sa = i.sumOf { (a.x[it] - ax) * (a.x[it] - ax) + (a.y[it] - ay) * (a.y[it] - ay) }

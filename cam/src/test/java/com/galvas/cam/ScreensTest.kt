@@ -98,13 +98,14 @@ class ScreensTest {
         ui.runOnUiThread { st.swapInto(ctx, file(scenes[0].photo), file(scenes[3].photo)) }; wait(st) { st.page != null }
         assertEquals("troca", st.page!!.template); assertTrue(st.shots[st.page!!.photos[0]]!!.clean.containsKey(0)); shot("trocar")
         ui.onNodeWithText("Pessoa 2").performClick(); wait(st) { st.page!!.target == 1 }; assertTrue(st.shots[st.page!!.photos[0]]!!.clean.containsKey(1))
+        ui.runOnUiThread { st.like(ctx, "estrela", 0xFF1B2238.toInt(), listOf(file(scenes[3].photo))) }; wait(st) { st.page?.template == "estrela" }; assertEquals(0xFF1B2238.toInt(), st.page!!.accent); shot("igual")
         ui.runOnUiThread { st.dress(ctx, file(lookPhoto()), file(scenes[3].photo)) }; wait(st) { st.page?.template == "vestir" }
         assertEquals(4, st.page!!.photos.size); ui.onNodeWithText("Camadas").performClick(); ui.waitForIdle(); shot("vestir")
         ui.onNodeWithText("Parte de cima").performClick(); ui.waitForIdle(); ui.onNodeWithText("Acessório").performScrollTo().performClick(); wait(st) { st.shots[st.page!!.photos.last()]?.garment?.kind == com.galvas.cam.core.Wear.Extra }
     }
 
     @Test fun referencias() {
-        show { com.galvas.cam.refs.RefsScreen({}) { _, _, _ -> } }; val refs = com.galvas.cam.refs.Refs; val n = runBlockingLoad()
+        show { com.galvas.cam.refs.RefsScreen({}) { _, _, _ -> } }; val refs = com.galvas.cam.refs.Refs; assertEquals("estrela", refs.recipe(File("a_ref23.jpg"))?.template); assertNull(refs.recipe(File("r_1_000.jpg"))); (1..31).mapNotNull { refs.recipe(File("a_ref%02d.jpg".format(it))) }.forEach { assertEquals(it.template, com.galvas.cam.post.Templates.byId(it.template).id) }; val n = runBlockingLoad()
         kotlinx.coroutines.runBlocking { assertEquals(2, refs.add(ui.activity, listOf(file(scenes[0].photo), file(scenes[2].photo)))) }
         ui.waitUntil(5000) { refs.items.size == n + 2 }; repeat(40) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(25) }; shot("referencias")
         ui.onAllNodesWithContentDescription("Referência")[0].performClick(); ui.waitForIdle(); shot("referencia")

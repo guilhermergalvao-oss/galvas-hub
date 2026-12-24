@@ -95,6 +95,8 @@ dependencies {
     // Recorte de pessoas para os posts (roda no celular)
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     // Pontos do corpo, para trocar de lugar com a referência e vestir roupas (roda no celular)
+    // Recorte de reserva, que já vem no app: usado quando o do Google Play falha
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
 
     testImplementation("junit:junit:4.13.2")

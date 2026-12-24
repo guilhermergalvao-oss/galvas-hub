@@ -12,13 +12,14 @@ App de câmera separado do Galvas Hub (os dois ficam instalados ao mesmo tempo).
   - **Adicionar**: foto, foto sem fundo e 26 adesivos e textos.
   - **Duas pessoas na foto**: aparecem "Juntos", "Só a pessoa 1", "Só a pessoa 2" e "Fazer uma página de cada".
 - **Referências** (Criar > Minhas referências): guarda fotos de inspiração. Tocando em uma:
+  - *Fazer igual com as minhas fotos*: nas referências que já são montagens, abre o modelo igual com as suas fotos (tabela `recipes` em `Refs.kt`).
   - *Copiar a pose*: ela aparece apagada na câmera. Depois da foto, "Me colocar na referência".
   - *Me colocar no lugar*: a pessoa sai e a sua foto entra na mesma posição e tamanho.
   - *Vestir este look*: recorta as roupas e ajusta no seu corpo. É uma colagem, não uma foto real; dá para acertar cada peça com o dedo.
 
 Botão de volume tira a foto. Toque na tela para focar e arraste para cima/baixo para clarear/escurecer.
 
-O recorte da pessoa e a leitura da pose usam IA que roda no próprio celular (a foto não é enviada). O recorte precisa de internet na primeira vez, para baixar.
+O recorte da pessoa e a leitura da pose usam IA que roda no próprio celular (a foto não é enviada). O recorte principal (Google Play) precisa de internet na primeira vez, para baixar. Cada recorte é conferido (`core/Mask.kt`); se vier picotado, entra o de reserva, que já vem no app.
 
 `cam/referencias/inicial/*.jpg` são as referências que já vêm no app. A pasta **não vai para o GitHub** (são fotos de outras pessoas e o repositório é público), então a versão montada pelo GitHub começa sem elas.
 
