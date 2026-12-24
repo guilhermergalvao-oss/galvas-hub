@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +60,7 @@ import com.galvas.cam.core.Advice
 import com.galvas.cam.core.Tip
 import com.galvas.cam.media.Jobs
 import com.galvas.cam.media.Library
+import com.galvas.cam.refs.Refs
 import com.galvas.cam.ui.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
@@ -67,7 +71,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
-fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreate: () -> Unit) {
+fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreate: () -> Unit, openRefs: () -> Unit = {}, swapInto: (java.io.File, android.net.Uri) -> Unit = { _, _ -> }) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val hap = LocalView.current
@@ -93,7 +97,11 @@ fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreat
     LaunchedEffect(touched) { if (touched > 0) { delay(4000); focusAt = null } }
     LaunchedEffect(blink) { if (blink) { delay(90); blink = false } }
 
-    val advice = engine.advice.takeIf { guide }
+    // copiando uma pose, o que manda é a referência: o guia sai da frente
+    val ghost = Refs.ghost.takeIf { !engine.videoMode }
+    var see by rememberSaveable { mutableFloatStateOf(0.4f) }
+    var flipped by rememberSaveable { mutableStateOf(false) }
+    val advice = engine.advice.takeIf { guide && ghost == null }
     val ready = advice?.tip == Tip.READY
     LaunchedEffect(ready) { if (ready) hap.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
 
@@ -111,7 +119,8 @@ fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreat
                 scope.launch { Library.refresh(ctx) }
                 if (turbo) Jobs.video(ctx, uri)
             } else {
-                engine.takePhoto { f -> blink = true; Jobs.photo(ctx, f, turbo) }
+                val ref = ghost
+                engine.takePhoto { f -> blink = true; Jobs.photo(ctx, f, turbo) { if (ref != null) Refs.taken = ref to it } }
             }
         }
     }
@@ -156,6 +165,7 @@ fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreat
             val w = minOf(maxWidth, maxHeight * r)
             Box(Modifier.size(w, w / r).clip(RoundedCornerShape(18.dp)).clipToBounds()) {
                 AndroidView({ preview }, Modifier.fillMaxSize())
+                if (ghost != null) AsyncImage(ghost, "Referência apagada para copiar a pose", Modifier.fillMaxSize().graphicsLayer { alpha = see; scaleX = if (flipped) -1f else 1f }, contentScale = ContentScale.Crop)
                 Canvas(
                     Modifier.fillMaxSize().pointerInput(Unit) {
                         awaitEachGesture {
@@ -189,6 +199,13 @@ fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreat
                 if (advice != null && countdown <= 0) GuideCard(advice, Modifier.align(Alignment.TopCenter)) { engine.zoomTo(it) }
                 if (countdown > 0) Text("$countdown", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.Center))
                 Zooms(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+                if (ghost != null && countdown <= 0) GhostBar(see, { see = it }, flipped, { flipped = !flipped }, { Refs.ghost = null }, Modifier.align(Alignment.TopCenter))
+                Refs.taken?.let { (f, u) ->
+                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Pill("Me colocar na referência", { Refs.taken = null; Refs.ghost = null; swapInto(f, u) }, icon = CamIcons.Swap, filled = true)
+                        RoundButton(CamIcons.Close, "Dispensar", { Refs.taken = null })
+                    }
+                }
                 engine.error?.let {
                     Column(Modifier.align(Alignment.Center).padding(24.dp).clip(RoundedCornerShape(20.dp)).background(Cam.Panel).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(it); Spacer(Modifier.height(12.dp))
@@ -203,6 +220,10 @@ fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreat
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
                 Toggle("Guia", CamIcons.Guide, guide) { guide = !guide }
                 Toggle("Turbo", CamIcons.Turbo, turbo) { turbo = !turbo }
+                Row(Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(if (ghost != null) Cam.Sun else Cam.Panel).clickable(role = Role.Button, onClick = openRefs).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val c = if (ghost != null) Color.Black else Cam.Text
+                    Icon(CamIcons.Pose, null, tint = c, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Pose", color = c, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         val busy = when { Jobs.video -> "Melhorando vídeo: ${(Jobs.videoProgress * 100).toInt()}%"; Jobs.photos > 0 && turbo -> "Melhorando foto"; else -> "" }
@@ -233,6 +254,17 @@ fun CameraScreen(volumeKey: SharedFlow<Unit>, openGallery: () -> Unit, openCreat
             Shutter(engine.videoMode, engine.recording, ready, engine.busy, ::shoot)
             RoundButton(CamIcons.Flip, "Trocar câmera", { engine.front = !engine.front }, size = 56.dp, bg = Cam.Panel, enabled = !engine.recording)
         }
+    }
+}
+
+/** Controles da referência apagada: quanto ela aparece, espelhar e tirar. */
+@Composable
+private fun GhostBar(see: Float, change: (Float) -> Unit, flipped: Boolean, flip: () -> Unit, close: () -> Unit, modifier: Modifier) {
+    Row(modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Cam.Glass).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Imite a pose", fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Spacer(Modifier.width(10.dp))
+        Slider(see, change, Modifier.weight(1f).semantics { contentDescription = "Quanto a referência aparece" }, valueRange = 0.1f..0.85f, colors = SliderDefaults.colors(thumbColor = Cam.Sun, activeTrackColor = Cam.Sun, inactiveTrackColor = Cam.Line))
+        RoundButton(CamIcons.Mirror, "Espelhar referência", flip, on = flipped, bg = Color.Transparent, size = 44.dp)
+        RoundButton(CamIcons.Close, "Tirar referência", close, bg = Color.Transparent, size = 44.dp)
     }
 }
 

@@ -31,5 +31,17 @@ object CamIcons {
     val Show = Icons.Rounded.Visibility
     val Text = Icons.Rounded.TextFields
     val BW = Icons.Rounded.InvertColors
+    val Pose = Icons.Rounded.AccessibilityNew
+    val Shirt = Icons.Rounded.Checkroom
+    val Up = Icons.Rounded.KeyboardArrowUp
+    val Down = Icons.Rounded.KeyboardArrowDown
+    val Front = Icons.Rounded.FlipToFront
+    val Behind = Icons.Rounded.FlipToBack
+    val People = Icons.Rounded.People
+    val Crop = Icons.Rounded.Crop
+    val Move = Icons.Rounded.OpenWith
+    val Reset = Icons.Rounded.RestartAlt
+    val Star = Icons.Rounded.Star
+    val Mirror = Icons.Rounded.Flip
     val Close = Icons.Rounded.Close
 }

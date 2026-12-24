@@ -27,12 +27,12 @@ object Jobs {
     var videoProgress by mutableFloatStateOf(0f); private set
 
     /** Foto recém-tirada, ainda no arquivo temporário. */
-    fun photo(ctx: Context, tmp: File, turbo: Boolean) {
+    fun photo(ctx: Context, tmp: File, turbo: Boolean, saved: (Uri) -> Unit = {}) {
         val app = ctx.applicationContext
         photos++
         scope.launch {
             try {
-                val ok = one.withLock {
+                val out = one.withLock {
                     withContext(Dispatchers.IO) {
                         val stamp = Library.stamp()
                         val improved = if (!turbo) null else try {
@@ -44,11 +44,11 @@ object Jobs {
                             val uri = Library.saveBitmap(app, improved, name)
                             improved.recycle()
                             if (uri != null) runCatching { Library.keepOriginal(app, tmp, name) }
-                            uri != null || Library.saveFile(app, tmp, "IMG_$stamp", false) != null
-                        } else Library.saveFile(app, tmp, "IMG_$stamp", false) != null
+                            uri ?: Library.saveFile(app, tmp, "IMG_$stamp", false)
+                        } else Library.saveFile(app, tmp, "IMG_$stamp", false)
                     }
                 }
-                if (!ok) toast(app, "Não consegui salvar a foto. Veja se o celular tem espaço livre.")
+                if (out == null) toast(app, "Não consegui salvar a foto. Veja se o celular tem espaço livre.") else saved(out)
                 Library.refresh(app)
             } finally { tmp.delete(); photos-- }
         }

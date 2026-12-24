@@ -7,3 +7,5 @@ local.properties
 # chave de assinatura: nunca vai para o GitHub
 keystore/
 keystore.properties
+# fotos de referencia sao de outras pessoas: nao vao para o GitHub (repositorio publico)
+cam/referencias/

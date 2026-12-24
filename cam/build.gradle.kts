@@ -37,6 +37,7 @@ android {
         versionCode = build
         versionName = "1.$build"
         resourceConfigurations += "pt"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // só celulares: deixa o app menor
     }
 
     buildTypes {
@@ -56,6 +57,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    // comprime as bibliotecas da pose: o APK cai pela metade
+    packaging { jniLibs { useLegacyPackaging = true } }
+    // Referências pessoais (fotos de outras pessoas): ficam fora do GitHub, que é público. Sem a pasta, o app só começa vazio.
+    sourceSets.getByName("main").assets.srcDir("referencias")
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
@@ -89,6 +94,8 @@ dependencies {
 
     // Recorte de pessoas para os posts (roda no celular)
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // Pontos do corpo, para trocar de lugar com a referência e vestir roupas (roda no celular)
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

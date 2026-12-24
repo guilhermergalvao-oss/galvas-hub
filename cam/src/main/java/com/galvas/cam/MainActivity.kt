@@ -38,6 +38,9 @@ import com.galvas.cam.gallery.ViewerScreen
 import com.galvas.cam.media.Library
 import com.galvas.cam.post.PostScreen
 import com.galvas.cam.post.Studio
+import com.galvas.cam.refs.Refs
+import com.galvas.cam.refs.RefsScreen
+import com.galvas.cam.refs.Use
 import com.galvas.cam.ui.Cam
 import com.galvas.cam.ui.CamTheme
 import com.galvas.cam.ui.Pill
@@ -71,6 +74,7 @@ private sealed interface Screen {
     data object Gallery : Screen
     data class Viewer(val uri: Uri, val filter: Filter) : Screen
     data class Post(val uris: List<Uri>) : Screen
+    data object Refs : Screen
 }
 
 @Composable
@@ -89,10 +93,18 @@ private fun Root(volume: MutableSharedFlow<Unit>, onCamera: (Boolean) -> Unit) {
 
     Crossfade(here, Modifier.fillMaxSize().background(Cam.Bg), label = "tela") { s ->
         when (s) {
-            Screen.Camera -> if (allowed) CameraScreen(volume, { stack.add(Screen.Gallery) }, { stack.add(Screen.Post(emptyList())) }) else Permission({ allowed = has() }) { stack.add(Screen.Post(emptyList())) }
+            Screen.Camera -> if (allowed) CameraScreen(volume, { stack.add(Screen.Gallery) }, { stack.add(Screen.Post(emptyList())) }, { stack.add(Screen.Refs) }) { f, u -> studio.swapInto(ctx, Uri.fromFile(f), u); stack.add(Screen.Post(emptyList())) } else Permission({ allowed = has() }) { stack.add(Screen.Post(emptyList())) }
             Screen.Gallery -> GalleryScreen(back, { m, f -> stack.add(Screen.Viewer(m.uri, f)) }) { stack.add(Screen.Post(it)) }
             is Screen.Viewer -> ViewerScreen(s.uri, s.filter, back) { stack.add(Screen.Post(it)) }
-            is Screen.Post -> PostScreen(studio, s.uris, back)
+            is Screen.Post -> PostScreen(studio, s.uris, back) { stack.add(Screen.Refs) }
+            Screen.Refs -> RefsScreen(back) { use, f, mine ->
+                val ref = Uri.fromFile(f)
+                when (use) {
+                    Use.Pose -> { Refs.ghost = f; Refs.taken = null; stack.clear(); stack.add(Screen.Camera) }
+                    Use.Swap, Use.Dress -> { if (use == Use.Swap) studio.swapInto(ctx, ref, mine!!) else studio.dress(ctx, ref, mine!!); stack.removeAll { it is Screen.Post }; stack.add(Screen.Post(emptyList())) }
+                    Use.Post -> { stack.removeAll { it is Screen.Post }; stack.add(Screen.Post(listOf(ref))) }
+                }
+            }
         }
     }
 }

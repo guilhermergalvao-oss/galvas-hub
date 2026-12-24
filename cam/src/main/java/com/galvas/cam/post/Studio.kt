@@ -2,7 +2,6 @@ package com.galvas.cam.post
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Rect
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,34 +9,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.galvas.cam.core.Body
 import com.galvas.cam.core.Colors
 import com.galvas.cam.core.Frame
 import com.galvas.cam.core.Guide
+import com.galvas.cam.core.Wear
 import com.galvas.cam.media.Library
 import com.galvas.cam.media.Photos
-import com.google.android.gms.common.moduleinstall.ModuleInstall
-import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Random
-import kotlin.coroutines.resume
 
 /** Guarda o post que está sendo feito e decide como montar a primeira versão. */
-class Studio(private val cutter: suspend (Context, Bitmap) -> Pair<Bitmap, Rect>? = Cutout::run) : ViewModel() {
+class Studio(private val eyes: Vision = PhoneVision) : ViewModel() {
     var shots by mutableStateOf<Map<Long, Shot>>(emptyMap()); private set
     var pages by mutableStateOf<List<Page>>(emptyList()); private set
     var current by mutableIntStateOf(0)
     var format by mutableStateOf(Format.Feed)
     var palette by mutableStateOf<List<Int>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
-    var cutting by mutableStateOf(false); private set
+    /** O que está sendo feito agora (recorte, fundo…). null = nada. */
+    var work by mutableStateOf<String?>(null); private set
+    val cutting get() = work != null
     var cutFailed by mutableStateOf(false); private set
     /** Muda quando um recorte fica pronto, para a tela redesenhar. */
     var version by mutableIntStateOf(0); private set
@@ -48,6 +42,8 @@ class Studio(private val cutter: suspend (Context, Bitmap) -> Pair<Bitmap, Rect>
     private val rnd = Random()
 
     val page get() = pages.getOrNull(current)
+    /** Fotos escolhidas pela pessoa (sem as roupas, que o app fabrica). */
+    private val pool get() = shots.values.filter { !it.made }.map { it.id }
 
     companion object { const val MAX = 12 }
 
@@ -61,6 +57,7 @@ class Studio(private val cutter: suspend (Context, Bitmap) -> Pair<Bitmap, Rect>
             current = 0
             pages = if (list.isEmpty()) emptyList() else Director.carousel(list, palette.first(), rnd.nextLong()) { nextId++ }
             loading = false
+            if (list.isEmpty()) failure = "Não consegui abrir essas fotos."
             cutouts(ctx)
         }
     }
@@ -70,7 +67,7 @@ class Studio(private val cutter: suspend (Context, Bitmap) -> Pair<Bitmap, Rect>
             val b = Photos.load(ctx, u, 1500) ?: return@mapNotNull null
             val (px, h) = Photos.pixels(b, 48)
             val s = Guide.findSubject(Frame.fromArgb(px, 48, h))
-            Shot(nextId++, b, px, s?.cx ?: 0.5f, s?.cy ?: 0.5f, s?.confidence ?: 0f, s?.let { it.h * h / (it.w * 48f) } ?: 1f)
+            Shot(nextId++, b, px, s?.cx ?: 0.5f, s?.cy ?: 0.5f, s?.confidence ?: 0f, s?.let { it.h * h / (it.w * 48f) } ?: 1f, findFaces(b))
         }
     }
 
@@ -81,17 +78,25 @@ class Studio(private val cutter: suspend (Context, Bitmap) -> Pair<Bitmap, Rect>
     fun edit(change: (Page) -> Page) { val p = page ?: return; remember(); set(change(p)) }
 
     fun shuffle(ctx: Context) {
+        if (page?.let { Templates.byId(it.template).special } != false) return
         edit { p ->
             val n = Templates.byId(p.template).photos
             // troca as fotos de lugar e também a posição dos adesivos
-            val pool = (p.photos + shots.keys.shuffled(rnd)).distinct()
-            p.copy(photos = Director.fill(pool.take(maxOf(n, 2)).shuffled(rnd) + pool, n), seed = rnd.nextLong(), adjust = emptyMap())
+            val pool = (p.photos.filter { it in pool } + pool.shuffled(rnd)).distinct()
+            p.copy(photos = Director.fill(pool.take(maxOf(n, 2)).shuffled(rnd) + pool, n), seed = rnd.nextLong(), adjust = p.adjust.filterKeys { k -> p.extras.any { it.key == k } })
         }
         cutouts(ctx)
     }
 
     fun template(ctx: Context, id: String) {
-        edit { p -> p.copy(template = id, photos = Director.fill((p.photos + shots.keys).distinct(), Templates.byId(id).photos), adjust = emptyMap(), hidden = emptySet(), gray = emptyMap()) }
+        edit { p ->
+            // o que a pessoa adicionou por conta própria continua na página
+            val mine = p.extras.map { it.key }.toSet()
+            p.copy(
+                template = id, photos = Director.fill((p.photos.filter { it in pool } + pool).distinct(), Templates.byId(id).photos), order = emptyList(),
+                adjust = p.adjust.filterKeys { it in mine }, hidden = p.hidden.filter { it in mine }.toSet(), gray = p.gray.filterKeys { it in mine }, fx = p.fx.filterKeys { it in mine },
+            )
+        }
         cutouts(ctx)
     }
 
@@ -100,44 +105,173 @@ class Studio(private val cutter: suspend (Context, Bitmap) -> Pair<Bitmap, Rect>
     fun addPage(ctx: Context) {
         val p = page ?: return
         remember()
-        val t = Templates.all.filter { t -> pages.none { it.template == t.id } }.ifEmpty { Templates.all }.random()
+        val t = Templates.shown.filter { t -> pages.none { it.template == t.id } }.ifEmpty { Templates.shown }.random()
         val used = pages.flatMap { it.photos }.groupingBy { it }.eachCount()
-        pages = pages + Page(nextId++, t.id, Director.fill(shots.keys.sortedBy { used[it] ?: 0 }, t.photos), p.accent, rnd.nextLong())
+        pages = pages + Page(nextId++, t.id, Director.fill(pool.sortedBy { used[it] ?: 0 }, t.photos), p.accent, rnd.nextLong())
         current = pages.lastIndex
         cutouts(ctx)
     }
 
     fun removePage() { if (pages.size < 2) return; remember(); pages = pages.filterIndexed { i, _ -> i != current }; current = current.coerceAtMost(pages.lastIndex) }
 
-    fun replace(ctx: Context, slot: Int, uri: Uri) = viewModelScope.launch {
-        val s = read(ctx, listOf(uri)).firstOrNull() ?: return@launch
-        shots = shots + (s.id to s)
-        swap(ctx, slot, s.id)
+    // ---------------- trocar foto e adicionar peças ----------------
+    /** Troca a foto de uma peça: a do modelo (pelo lugar dela na lista) ou a de uma peça extra. */
+    fun swap(ctx: Context, layer: Layer, id: Long) {
+        edit { p ->
+            val e = p.extras.firstOrNull { it.key == layer.key }
+            val rest = p.adjust.filterKeys { it != layer.key || layer !is PhotoLayer } + (p.adjust[layer.key]?.let { a -> if (layer is PhotoLayer) mapOf(layer.key to a.copy(zoom = 1f, fx = null, fy = null)) else null } ?: emptyMap())
+            if (e != null) p.copy(extras = p.extras.map { if (it.key == e.key) it.copy(photo = id) else it }, adjust = rest)
+            else p.copy(photos = p.photos.mapIndexed { i, o -> if (i == layer.photo?.slot) id else o }, adjust = rest)
+        }
+        cutouts(ctx)
     }
-    fun swap(ctx: Context, slot: Int, id: Long) {
-        edit { p -> p.copy(photos = p.photos.mapIndexed { i, o -> if (i == slot) id else o }, adjust = p.adjust.filterKeys { it != "foto${slot + 1}" }) }
+    fun replace(ctx: Context, layer: Layer, uri: Uri) = viewModelScope.launch { load(ctx, uri)?.let { swap(ctx, layer, it.id) } }
+
+    private suspend fun load(ctx: Context, uri: Uri): Shot? {
+        val s = read(ctx, listOf(uri)).firstOrNull() ?: return null
+        shots = shots + (s.id to s); return s
+    }
+
+    /** Coloca uma peça nova na frente de tudo e devolve o nome dela. */
+    fun add(ctx: Context, kind: Extra.Kind, photo: Long = 0, sticker: String = ""): String {
+        val key = "extra${nextId++}"
+        edit { it.copy(extras = it.extras + Extra(key, kind, photo, sticker), order = if (it.order.isEmpty()) it.order else it.order + key) }
+        cutouts(ctx); return key
+    }
+    fun addPhoto(ctx: Context, uri: Uri, cut: Boolean, done: (String) -> Unit) = viewModelScope.launch { load(ctx, uri)?.let { done(add(ctx, if (cut) Extra.Kind.Cut else Extra.Kind.Photo, it.id)) } }
+    fun remove(key: String) = edit { it.copy(extras = it.extras.filter { e -> e.key != key }, order = it.order - key) }
+
+    /** Move a peça uma camada ([by] = 1 para a frente, -1 para trás) ou até o fim (±99). */
+    fun raise(key: String, by: Int, all: List<Layer>) = edit { p ->
+        val keys = all.filter { it !is BackLayer }.map { it.key }.toMutableList(); val i = keys.indexOf(key)
+        if (i < 0) return@edit p
+        keys.removeAt(i); keys.add((i + by).coerceIn(0, keys.size), key); p.copy(order = keys)
+    }
+
+    // ---------------- mais de uma pessoa na foto ----------------
+    /** Foto da página com mais de uma pessoa recortada, se houver. */
+    fun crowd(p: Page): Shot? = p.photos.firstNotNullOfOrNull { shots[it]?.takeIf { s -> s.people.size > 1 && !s.made } }
+    fun who(ctx: Context, photo: Long, person: Int?) { edit { p -> p.copy(who = if (person == null) p.who - photo else p.who + (photo to person)) }; cutouts(ctx) }
+    /** Deixa esta página com todos juntos e cria uma página para cada pessoa sozinha. */
+    fun separate(ctx: Context) {
+        val p = page ?: return; val s = crowd(p) ?: return
+        remember()
+        val at = pages.indexOf(p); val solo = s.people.indices.map { p.copy(id = nextId++, who = p.who + (s.id to it), adjust = emptyMap()) }
+        pages = pages.map { if (it.id == p.id) it.copy(who = it.who - s.id) else it }.toMutableList().apply { addAll(at + 1, solo) }
         cutouts(ctx)
     }
 
-    // ---------------- tirar o fundo ----------------
-    /** Recorta só as fotos que algum modelo em uso precisa. Usa o recorte do próprio Google Play, no celular. */
-    private fun cutouts(ctx: Context) {
-        if (cutting) return
-        val app = ctx.applicationContext
-        cutting = true
+    // ---------------- referências ----------------
+    /** Página com a pessoa de [mine] no lugar de quem está em [ref]. */
+    fun swapInto(ctx: Context, ref: Uri, mine: Uri) = fresh(ctx, listOf(ref, mine)) { (r, m) -> Page(nextId++, "troca", listOf(r.id, m.id), palette.first(), rnd.nextLong()) }
+    fun target(ctx: Context, n: Int) { edit { it.copy(target = n, adjust = it.adjust - "eu") }; cutouts(ctx) }
+
+    private fun fresh(ctx: Context, uris: List<Uri>, make: suspend (List<Shot>) -> Page?) {
+        if (loading) return
+        loading = true; undo.clear(); canUndo = false; cutFailed = false
         viewModelScope.launch {
             try {
-                while (true) {
-                    val s = pages.flatMap { p -> Templates.byId(p.template).cuts.mapNotNull { p.photos.getOrNull(it) } }
-                        .distinct().mapNotNull { shots[it] }.firstOrNull { !it.cutTried } ?: break
-                    s.cutTried = true
-                    val fg = cutter(app, s.bitmap)
-                    if (fg != null) { s.cutBox = fg.second; s.cut = fg.first } else cutFailed = true
-                    version++
-                }
-            } finally { cutting = false }
+                val list = read(ctx, uris)
+                if (list.size < uris.size) { pages = emptyList(); failure = "Não consegui abrir uma das fotos."; return@launch }
+                shots = list.associateBy { it.id }; palette = withContext(Dispatchers.Default) { Colors.palette(list.map { it.tiny }) }; current = 0
+                pages = listOfNotNull(make(list))
+            } finally { loading = false }
+            cutouts(ctx)
         }
     }
+    /** Aviso para mostrar uma vez. */
+    var failure by mutableStateOf<String?>(null)
+
+    /** Veste em [mine] as roupas da referência: peças soltas sobre fundo liso ou o look de uma pessoa. */
+    fun dress(ctx: Context, look: Uri, mine: Uri) = fresh(ctx, listOf(mine, look)) { (me, ref) ->
+        val body = bodyOf(ctx, me)
+        val list = withContext(Dispatchers.Default) { garments(ctx, ref, me.id) }
+        if (body == null) failure = "Não achei uma pessoa de corpo inteiro na sua foto. Tente outra, de frente e mostrando dos ombros aos pés."
+        else if (list.isEmpty()) failure = "Não consegui separar as roupas dessa referência. Funciona melhor com fundo liso ou com uma pessoa só."
+        if (body == null || list.isEmpty()) return@fresh null
+        val made = withContext(Dispatchers.Default) { list.mapNotNull { sew(it, me, body) } }
+        shots = mapOf(me.id to me) + made.associateBy { it.id }
+        // calça por baixo, camisa por cima, acessórios na frente
+        val order = made.sortedBy { listOf(Wear.Shoes, Wear.Pants, Wear.Top, Wear.Hat, Wear.Extra).indexOf(it.garment!!.kind) }
+        Page(nextId++, "vestir", listOf(me.id) + order.map { it.id }, palette.first(), rnd.nextLong())
+    }
+
+    private suspend fun garments(ctx: Context, ref: Shot, onto: Long): List<Garment> {
+        val flat = Craft.pieces(ref.bitmap)
+        val body = eyes.body(ref.bitmap)
+        // look vestido em alguém: precisa de corpo de verdade na foto, não de roupa esticada no chão
+        if (body != null && ref.faces.isNotEmpty() || flat.isEmpty()) {
+            cutOf(ctx, ref); val p = ref.cut ?: return flat.map { Garment(it.first, it.second, onto) }
+            if (body != null) Craft.clothes(ref.bitmap, p, body)?.let { return listOf(Garment(it, Wear.Top, onto, body)) }
+            return listOf(Garment(p, Wear.Top, onto))
+        }
+        return flat.map { Garment(it.first, it.second, onto) }
+    }
+    private fun sew(g: Garment, me: Shot, body: Body): Shot? {
+        val b = Craft.wear(g, body, me.bitmap.width, me.bitmap.height); val p = Piece.of(b, minShare = 0.0003f); b.recycle()
+        return p?.let { Shot(nextId++, me.bitmap, me.tiny, me.fx, me.fy, 0f, made = true).apply { cut = it; cutTried = true; garment = g } }
+    }
+    /** A mesma peça, vestida como outra coisa (o app achou que era camisa e era calça). */
+    fun wearAs(ctx: Context, layer: Layer, kind: Wear) = viewModelScope.launch {
+        val old = shots[layer.photo?.id] ?: return@launch; val g = old.garment ?: return@launch; val me = shots[g.onto] ?: return@launch; val body = bodyOf(ctx, me) ?: return@launch
+        val s = withContext(Dispatchers.Default) { sew(Garment(g.piece, kind, g.onto), me, body) } ?: return@launch
+        shots = shots + (s.id to s)
+        edit { p -> p.copy(photos = p.photos.map { if (it == old.id) s.id else it }, order = p.order.map { if (it == "roupa${old.id}") "roupa${s.id}" else it }) }
+    }
+
+    private suspend fun cutOf(ctx: Context, s: Shot) {
+        if (s.cutTried) return
+        s.cutTried = true
+        val r = eyes.cut(ctx, s.bitmap, s.faces)
+        if (r != null) { s.people = r.each; s.cut = r.all } else cutFailed = true
+    }
+    private suspend fun bodyOf(ctx: Context, s: Shot, who: Int = -1): Body? {
+        s.bodies[who]?.let { return it }
+        cutOf(ctx, s); val p = s.piece(who)
+        // com mais gente na foto, o detector olha só para o recorte da pessoa certa
+        val b = if (who >= 0 && p != null) withContext(Dispatchers.Default) { Bitmap.createBitmap(p.bitmap.width, p.bitmap.height, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(0xFF8A8A8A.toInt()); android.graphics.Canvas(b).drawBitmap(p.bitmap, 0f, 0f, null) } }
+            .let { eyes.body(it) }?.moved(p.box.left.toFloat(), p.box.top.toFloat()) else eyes.body(s.bitmap)
+        return (b ?: p?.box?.takeIf { it.height() > it.width() * 1.6f }?.let { Body.guess(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) })?.also { s.bodies[who] = it }
+    }
+
+    // ---------------- fila do trabalho pesado ----------------
+    private var pending = false
+    /** Faz o que as páginas em uso ainda precisam: recortes, fundos sem a pessoa, poses e efeitos. */
+    fun cutouts(ctx: Context) {
+        if (work != null) { pending = true; return }
+        val app = ctx.applicationContext
+        work = ""
+        viewModelScope.launch {
+            try {
+                do { pending = false; for (p in pages.toList()) needs(app, p) } while (pending)
+            } finally { work = null; version++ }
+        }
+    }
+
+    private suspend fun needs(ctx: Context, p: Page) {
+        val t = Templates.byId(p.template)
+        val cut = (t.cuts.mapNotNull { p.photos.getOrNull(it) } + p.extras.filter { it.kind == Extra.Kind.Cut }.map { it.photo } + p.who.keys).distinct().mapNotNull { shots[it] }
+        for (s in cut) if (!s.cutTried) { work = "Recortando as pessoas"; cutOf(ctx, s); version++ }
+        suspend fun erase(s: Shot, key: Int) {
+            if (s.clean.containsKey(key)) return
+            work = "Refazendo o fundo"
+            val done = withContext(Dispatchers.Default) {
+                if (key >= 100) s.people.filterIndexed { i, _ -> i != key - 100 }.let { out -> out.foldIndexed(s.bitmap) { n, b, who -> Craft.erase(b, who, out.drop(n + 1) + s.people[key - 100]) } }
+                else s.piece(key)?.let { Craft.erase(s.bitmap, it, if (key < 0) emptyList() else s.people.filterIndexed { i, _ -> i != key }) }
+            } ?: return
+            s.clean[key] = done; version++
+        }
+        if (t.id == "troca") {
+            val ref = shots[p.photos[0]] ?: return; val me = shots[p.photos[1]] ?: return; val k = if (ref.people.isEmpty()) -1 else p.target
+            work = "Copiando a pose"; bodyOf(ctx, ref, k); bodyOf(ctx, me, p.who[me.id] ?: -1); erase(ref, k)
+        }
+        t.clean.mapNotNull { p.photos.getOrNull(it)?.let(shots::get) }.forEach { erase(it, -1) }
+        p.who.forEach { (id, n) -> shots[id]?.let { if (n < it.people.size) erase(it, 100 + n) } }
+        val r = p.fx.values + when (t.id) { "contorno" -> listOf(Fx.Glow); "gemeo" -> listOf(Fx.Comic); "rasgado" -> listOf(Fx.Slices); else -> emptyList() }
+        if (r.isNotEmpty()) withContext(Dispatchers.Default) { cut.forEach { s -> s.piece(p.who[s.id] ?: -1)?.let { pc -> r.distinct().forEach(pc::prepare) } } }
+        version++
+    }
+    fun effect(ctx: Context, key: String, fx: Fx) { edit { it.copy(fx = it.fx + (key to fx)) }; cutouts(ctx) }
 
     fun retryCutouts(ctx: Context) { cutFailed = false; shots.values.forEach { if (it.cut == null) it.cutTried = false }; cutouts(ctx) }
 
@@ -162,9 +296,9 @@ object Director {
         val hero = list.sortedByDescending { it.strong + (if (it.aspect < 0.9f) 0.5f else 0f) + it.tall.coerceIn(0.5f, 2.5f) * 0.6f }
         val wide = list.sortedByDescending { it.aspect }
         val order = when (list.size) {
-            1 -> listOf("modos", "capa")
-            2 -> listOf("papel", "modos", "capa")
-            3 -> listOf("editorial", "papel", "reveladas", "modos")
+            1 -> listOf("modos", "contorno", "quebra", "capa")
+            2 -> listOf("papel", "modos", "contorno", "quebra")
+            3 -> listOf("editorial", "papel", "contorno", "reveladas", "quebra")
             else -> listOf("papel", "modos", "trio", "xadrez", "editorial")
         }
         var h = 0
@@ -179,48 +313,5 @@ object Director {
             }.map { it.id }
             Page(id(), t, fill(ids, tpl.photos), accent, r.nextLong())
         }
-    }
-}
-
-object Cutout {
-    private val segmenter by lazy { SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()) }
-
-    private class Result(val ok: Boolean, val fg: Bitmap?)
-
-    private suspend fun once(src: Bitmap): Result = suspendCancellableCoroutine { c ->
-        try {
-            segmenter.process(InputImage.fromBitmap(src, 0))
-                .addOnSuccessListener { if (c.isActive) c.resume(Result(true, it.foregroundBitmap)) }
-                .addOnFailureListener { if (c.isActive) c.resume(Result(false, null)) }
-        } catch (e: Exception) { if (c.isActive) c.resume(Result(false, null)) }
-    }
-
-    suspend fun run(ctx: Context, src: Bitmap): Pair<Bitmap, Rect>? {
-        // na primeira vez o Google Play ainda baixa o recorte: pede e tenta de novo por ~40 segundos
-        var asked = false
-        val fg = withTimeoutOrNull(60_000) {
-            repeat(9) {
-                val r = once(src)
-                if (r.ok) return@withTimeoutOrNull r.fg
-                if (!asked) {
-                    asked = true
-                    runCatching { ModuleInstall.getClient(ctx).installModules(ModuleInstallRequest.newBuilder().addApi(segmenter).build()) }
-                }
-                delay(4500)
-            }
-            null
-        } ?: return null
-        return withContext(Dispatchers.Default) { bounds(fg)?.let { fg to it } }
-    }
-
-    /** Menor retângulo que contém o recorte. null se sobrou quase nada. */
-    fun bounds(b: Bitmap): Rect? {
-        val w = b.width; val h = b.height; val row = IntArray(w)
-        var l = w; var t = h; var r = -1; var bt = -1; var n = 0
-        for (y in 0 until h step 2) {
-            b.getPixels(row, 0, w, 0, y, w, 1)
-            for (x in 0 until w step 2) if (row[x] ushr 24 > 60) { n++; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y }
-        }
-        return if (n * 4 < w * h / 100) null else Rect(l, t, minOf(w, r + 2), minOf(h, bt + 2))
     }
 }
